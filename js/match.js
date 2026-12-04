@@ -56,6 +56,13 @@ const Match = (() => {
   // 食材を自動で決めない種族の、最初から持っている(固定の)食材。個体値計算機のデータと同じ。ほかの枠はひらめきの種で解放するまで「なし」
   const MYTH_FIXED = { 'ミュウ': ['とくせんエッグ', 'げきからハーブ', ''], 'ダークライ': ['マメミート', '', ''] };
   // 固定の枠が空なら入れる。別の値が入っていれば上書きしない
+  // ミュウ(オールマイティー)が選べるメインスキル12種。個体値計算機の VersatileCandidates(src/util/MainSkill.ts)と同じ順・同じ日本語名
+  // (src/i18n/ja/skills.json の名前。個体値計算機の CSV 取り込みは、ミュウのメインスキル列をこの名前でしか受け付けない)
+  const VERSATILE = ['エナジーチャージS (ランダム)', 'エナジーチャージM', 'ゆめのかけらゲットS (ランダム)', '食材ゲットS', 'げんきチャージS', 'げんきエールS', 'げんきオールS', '料理チャンスS', '料理パワーアップS', 'おてつだいサポートS', 'ゆびをふる', 'きのみバースト'];
+  // メインスキルを個体ごとに選ぶ種族(ミュウ)か
+  const isVersatile = (species) => !!find(species)?.versatile;
+  // 選んだスキルの名前を12種のどれかにそろえる(空白の有無・全角半角は無視)。当てはまらなければ ''
+  const versatileOf = (s) => { const k = String(s ?? '').normalize('NFKC').replace(/\s+/g, ''); return k ? VERSATILE.find((v) => v.normalize('NFKC').replace(/\s+/g, '') === k) ?? '' : ''; };
   const fillMyth = (species, ing) => { const f = MYTH_FIXED[species]; return f ? [0, 1, 2].map((i) => ing[i] || f[i]) : [...ing]; };
 
   function ingredientsOf(name) {
@@ -507,5 +514,5 @@ const Match = (() => {
     return { errors, warnings };
   }
 
-  return { tune, lab, colorDist, spriteScore, berryType, ingredientFit, skillInfo, skillOf, sightings, candidates, guessSpecies, rootOf, fold, distance, best, species, nature, subskill, ingredients, combos, skillLevelFrom, levelFrom, GAME_MAX_LEVEL, applySeed, setSeed, editSub, line, descendants, finals, ingredientsOf, search, checkRow, fillMyth, find };
+  return { tune, lab, colorDist, spriteScore, berryType, ingredientFit, skillInfo, skillOf, sightings, candidates, guessSpecies, rootOf, fold, distance, best, species, nature, subskill, ingredients, combos, skillLevelFrom, levelFrom, GAME_MAX_LEVEL, applySeed, setSeed, editSub, line, descendants, finals, ingredientsOf, search, checkRow, fillMyth, find, VERSATILE, isVersatile, versatileOf };
 })();

@@ -125,7 +125,17 @@ eq('CSVの見出しは個体値計算機(日本語表示)と同じ18列の並び
 eq('どの行も18列', [row({}), row({ species: 'ミュウ' }), row({ nickname: 'ab' })].map((r) => Csv.build([r]).split(/\n/)[1].split(',').length), [18, 18, 18]);
 eq('お気に入りは空欄', csvCell(row({}), 'お気に入り'), '');
 eq('メインスキルは種族から日本語名で入る', [csvCell(row({ species: 'ピカチュウ' }), 'メインスキル'), csvCell(row({ species: 'カメックス' }), 'メインスキル')], [MAIN_SKILLS['ピカチュウ'], MAIN_SKILLS['カメックス']]);
-eq('ミュウのメインスキルは空欄(個体ごとに選ぶ形のため)', csvCell(row({ species: 'ミュウ' }), 'メインスキル'), '');
+eq('ミュウのメインスキルは、未選択なら空欄(個体ごとに選ぶ形のため)', csvCell(row({ species: 'ミュウ' }), 'メインスキル'), '');
+// ミュウの選んだメインスキル(個体値計算機の VersatileCandidates の12種と、その日本語名)
+eq('ミュウが選べるスキルは12種', Match.VERSATILE.length, 12);
+eq('ミュウの選んだスキルは CSV のメインスキルに入る', [csvCell(row({ species: 'ミュウ', versatile: 'エナジーチャージM' }), 'メインスキル'), csvCell(row({ species: 'ミュウ', versatile: 'ゆびをふる' }), 'メインスキル')], ['エナジーチャージM', 'ゆびをふる']);
+eq('12種にない名前・「オールマイティー」は書かない(個体値計算機が取り込めないため)', [csvCell(row({ species: 'ミュウ', versatile: 'オールマイティー' }), 'メインスキル'), csvCell(row({ species: 'ミュウ', versatile: '食材セレクトS' }), 'メインスキル')], ['', '']);
+eq('ミュウ以外は選んだスキルがあっても種族のスキル', csvCell(row({ species: 'カメックス', versatile: 'ゆびをふる' }), 'メインスキル'), MAIN_SKILLS['カメックス']);
+eq('空白の有無が違っても12種の名前にそろう', Match.versatileOf('エナジーチャージS(ランダム)'), 'エナジーチャージS (ランダム)');
+eq('BOXに保存して戻すと、ミュウの選んだスキルが残る', Box.unpack(Box.pack(mew({ level: 60, versatile: '料理チャンスS' }))).versatile, '料理チャンスS');
+eq('前の版のBOX(10項目)は未選択として読む', Box.unpack(Box.pack(mew({ level: 60 })).slice(0, 10)).versatile, '');
+eq('ミュウ以外は選んだスキルを保存しない', Box.pack(row({ versatile: 'ゆびをふる' }))[10], '');
+eq('CSV読み込み:ミュウのメインスキル列の12種を読む', Import.parse('ポケモン,レベル,せいかく,メインスキル\nミュウ,60,ようき,げんきエールS\nミュウ,60,ようき,オールマイティー\nカメックス,60,ようき,ゆびをふる').rows.map((r) => r.versatile), ['げんきエールS', '', '']);
 eq('姿違いの種族名は個体値計算機と同じ「名前 (姿)」', csvCell(row({ species: 'ピカチュウ(キャプテン)' }), 'ポケモン'), 'ピカチュウ (キャプテン)');
 eq('色違いは1、そうでなければ0', [csvCell(row({ shiny: true }), '色違い'), csvCell(row({}), '色違い')], ['1', '0']);
 eq('カンマ入りの名前', Csv.escape('a,b'), '"a,b"');
@@ -214,10 +224,10 @@ eq('両方に入らないこともある', Box.plan(100, [250, 280]).map((x) => 
 {
   const r = row({ nickname: 'たろう', skillLevel: 6, shiny: true, mint: true, ribbon: 500, sub: ['おてつだいボーナス', 'きのみの数S', '', '', ''] });
   const back = Box.unpack(JSON.parse(JSON.stringify(Box.pack(r))));
-  eq('保存して戻しても同じ内容', back, { nickname: 'たろう', species: r.species, level: r.level, skillLevel: 6, ing: r.ing, nature: r.nature, sub: r.sub, shiny: true, mint: true, ribbon: 500, seed: false, base: null });
+  eq('保存して戻しても同じ内容', back, { nickname: 'たろう', species: r.species, level: r.level, skillLevel: 6, ing: r.ing, nature: r.nature, sub: r.sub, shiny: true, mint: true, ribbon: 500, versatile: '', seed: false, base: null });
   const seeded = Box.unpack(JSON.parse(JSON.stringify(Box.pack(row({ seed: true, base: ['スキルレベルアップS', '', '', '', ''], sub: ['スキルレベルアップM', '', '', '', ''] })))));
   eq('銀種を使った後のサブスキルをそのまま保存し、銀種の印は残さない', [seeded.seed, seeded.base, seeded.sub[0]], [false, null, 'スキルレベルアップM']);
-  eq('保存する中身に銀種の欄はない', Box.pack(row({ seed: true, base: ['スキルレベルアップS', '', '', '', ''] })).length, 10);
+  eq('保存する中身に銀種の欄はない(11項目目はミュウの選んだスキル)', Box.pack(row({ seed: true, base: ['スキルレベルアップS', '', '', '', ''] })).length, 11);
   eq('戻したあとに銀種を使うと、保存したサブスキルがさらに一段上がる(最大所持数アップM→L)', Match.applySeed(['最大所持数アップM', '', '', '', ''])[0], '最大所持数アップL');
   const three = [Box.pack(row({ nickname: 'a' })), Box.pack(row({ nickname: 'b' })), Box.pack(row({ nickname: 'c' }))];
   const edited = Box.replaceAt(three, 1, Box.pack(row({ nickname: 'B', level: 70 })));

@@ -20,6 +20,7 @@ const Import = (() => {
     ing1: ['ing2', 'ingredient2', '食材2'],
     ing2: ['ing3', 'ingredient3', '食材3'],
     nature: ['nature', 'せいかく', '性格'],
+    mainSkill: ['mainskill', 'メインスキル'],
     sub0: ['lv10'], sub1: ['lv25'], sub2: ['lv50'], sub3: ['lv70'], sub4: ['lv80'],
     ribbon: ['ribbon', 'sleepingtimeshared', '一緒に眠った時間'],
     shiny: ['shiny', '色違い'],
@@ -121,6 +122,8 @@ const Import = (() => {
       else if (p && !p.myth && p.ing && !ing[0]) ing[0] = p.ing[0];
       if (p && p.myth) Match.fillMyth(species, ing).forEach((g, i) => { ing[i] = g; }); // ミュウなどの固定の食材が空なら入れる
 
+      // ミュウだけ、メインスキル列の「選んだスキル」(12種)を読む。ほかの種族のメインスキルは種族で決まるので読まない
+      const versatile = p && p.versatile ? Match.versatileOf(get(cells, 'mainSkill')) : '';
       const natureRaw = get(cells, 'nature');
       let nature = '';
       if (!natureRaw) { low.push('nature'); notes.push('性格が空です。選んでください。'); }
@@ -136,7 +139,7 @@ const Import = (() => {
         return s;
       });
       result.rows.push({
-        line, nickname: nick, species, level, skillLevel, ing, nature, sub,
+        line, nickname: nick, species, level, skillLevel, ing, nature, sub, versatile,
         shiny: flag(get(cells, 'shiny')), mint: flag(get(cells, 'mint')), ribbon: ribbonOf(get(cells, 'ribbon')),
         low, notes,
       });

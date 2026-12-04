@@ -16,6 +16,7 @@ function newRow(image = null) {
     id: state.nextId++, image,
     nickname: '', species: '', level: NaN, readLevel: null, manualLevel: null, skillLevel: '', readSkill: '',
     ing: ['', '', ''], nature: '', sub: ['', '', '', '', ''], shiny: false, mint: false, ribbon: 0, seed: false, base: null, picked: false,
+    versatile: '',    // ミュウの選んだメインスキル(Match.VERSATILE の12種)。スクショからは読めないので手で選ぶ。'' は未選択
     low: new Set(), candidates: [], clues: null, icon: '', notes: [],
     skillRead: '',    // スクショから読んだメインスキル名(種族から引いた名前との食い違いを調べる)
     shown: '',        // スクショに写っている種族。進化を選んでも変わらない(見本の保存と「進化する」の基準)
@@ -126,6 +127,12 @@ function showCombos(button, row) {
 
 // メインスキルの名前。種族から引いた名前を出す。引けないときや読んだ名前と食い違うときは、確定のようには出さない
 function skillNameHtml(row) {
+  // ミュウ(オールマイティー)は、ゲームで選んだスキルを12種から選ぶ。スクショからは読めない。未選択なら CSV のメインスキルは空欄
+  if (Match.isVersatile(row.species)) {
+    const v = Match.versatileOf(row.versatile);
+    const opts = ['', ...Match.VERSATILE].map((o) => `<option value="${esc(o)}"${o === v ? ' selected' : ''}>${esc(o) || '未選択'}</option>`).join('');
+    return `<select class="sk-select" data-edit="versatile" aria-label="ミュウが選んだメインスキル">${opts}</select><small class="sk-note">スクショからは読めないので、ゲームで選んだスキルを選んでください(未選択なら空欄で出力)</small>`;
+  }
   const i = Match.skillInfo(row.species, row.skillRead);
   // 種族が決まっていなくても、スクショから読めた名前があればそれを出す(種族を選ぶと、種族のスキルと突き合わせる)
   if (i.state === 'none' && Match.skillOf(row.skillRead)) {

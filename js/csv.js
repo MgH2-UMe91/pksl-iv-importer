@@ -15,17 +15,19 @@ const Csv = (() => {
 
   // 個体値計算機の種族名は、姿違いを「ピカチュウ (キャプテン)」と空白を入れて書く
   const speciesOut = (name) => String(name ?? '').replace(/\(/, ' (');
-  // メインスキル: 種族のスキル名。ミュウ(オールマイティー)は個体ごとに選ぶ形なので空欄にする(空欄なら個体値計算機が自分で決める)
-  const mainSkillOf = (species) => {
+  // メインスキル: 種族のスキル名。ミュウ(オールマイティー)は個体ごとに選んだスキル(12種)を書き、未選択なら空欄にする(空欄なら個体値計算機が自分で決める)
+  // 「オールマイティー」とは書かない:個体値計算機の取り込み(BoxImporter.ts)は、ミュウのこの列を「選んだスキル」(VersatileCandidates の12種)としか読まず、
+  // それ以外の名前の行は取り込まずに警告にする(2026-12-04 に上流のソースとテストで確認)
+  const mainSkillOf = (species, versatile) => {
     const p = typeof POKEMON !== 'undefined' ? POKEMON.find((x) => x.name === species) : null;
-    if (p && p.versatile) return '';
+    if (p && p.versatile) return typeof Match !== 'undefined' ? Match.versatileOf(versatile) : '';
     return (typeof MAIN_SKILLS !== 'undefined' && MAIN_SKILLS[species]) || '';
   };
 
   function line(row) {
     return [
       row.nickname, speciesOut(row.species), row.level, row.skillLevel ?? '',
-      row.ing[0], row.ing[1], row.ing[2], mainSkillOf(row.species), row.nature,
+      row.ing[0], row.ing[1], row.ing[2], mainSkillOf(row.species, row.versatile), row.nature,
       row.mint ? 1 : 0,
       ...row.sub,
       row.ribbon ?? 0,

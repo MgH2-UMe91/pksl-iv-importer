@@ -15,15 +15,17 @@ const Box = (() => {
   // ファイル名に使えない記号は _ にする
   const fileName = (name) => `${String(name).replace(/[\\/:*?"<>|]/g, '_')}.csv`;
 
-  // 1 匹を短い配列にして保存する。順番: ニックネーム, 種族, レベル, スキルレベル, 食材×3, 性格, サブ×5, 色違い, ミント, 眠った時間
+  // 1 匹を短い配列にして保存する。順番: ニックネーム, 種族, レベル, スキルレベル, 食材×3, 性格, サブ×5, 色違い, ミント, 眠った時間, ミュウの選んだメインスキル(版62から。前の版の保存は10個で、未選択として読む)
   // 銀種を使っている個体は、使った後のサブスキル(CSV に出る値)をそのまま保存し、銀種の印は残さない
   const pack = (row) => [
     row.nickname, row.species, Number.isFinite(row.level) ? row.level : null, row.skillLevel === '' ? null : row.skillLevel,
     row.ing.slice(0, 3), row.nature, row.sub.slice(0, 5), row.shiny ? 1 : 0, row.mint ? 1 : 0, row.ribbon || 0,
+    Match.isVersatile(row.species) ? Match.versatileOf(row.versatile) : '',
   ];
   const unpack = (a) => ({
     nickname: a[0], species: a[1], level: a[2] ?? NaN, skillLevel: a[3] ?? '',
     ing: Match.fillMyth(a[1], a[4]), nature: a[5], sub: [...a[6]], shiny: a[7] === 1, mint: a[8] === 1, ribbon: a[9] || 0,
+    versatile: Match.versatileOf(a[10]),
     seed: false, base: null, // 銀種を使った後のサブスキルが、その個体のサブスキルとして保存される。戻したときは銀種のチェックなしから始める
   });
   const valid = (a) => Array.isArray(a) && a.length >= 10 && Array.isArray(a[4]) && a[4].length === 3 && Array.isArray(a[6]) && a[6].length === 5;
