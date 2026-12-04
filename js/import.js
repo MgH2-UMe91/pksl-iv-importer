@@ -29,6 +29,15 @@ const Import = (() => {
   const FIELD_OF = new Map();
   for (const [field, names] of Object.entries(HEADERS)) for (const n of names) FIELD_OF.set(norm(n), field);
 
+  // 食材名だけは、ひらがな/カタカナ・小さい文字(ッ→ツ)・長音(ー)・「・」・ヴの書き分けをそろえて照合する(他のアプリが少し違う書き方で出しても読めるように)
+  // 出す名前は、個体値計算機の日本語表示と同じ(data/dict.js の INGREDIENTS)。ここは読み込みだけ
+  const ingKey = (s) => norm(s)
+    .replace(/大豆/g, 'だいず')
+    .replace(/[ー・\-]/g, '')
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/ゔ/g, 'ぶ')
+    .replace(/[ぁぃぅぇぉっゃゅょ]/g, (c) => 'あいうえおつやゆよ'['ぁぃぅぇぉっゃゅょ'.indexOf(c)] ?? c);
+
   // 辞書(名前 → 名前)。norm した形で引く
   const dict = (names) => new Map(names.map((n) => [norm(n), n]));
   let maps = null;
@@ -36,7 +45,7 @@ const Import = (() => {
     pokemon: dict(POKEMON.map((p) => p.name)),
     nature: dict(NATURES),
     sub: dict(SUBSKILLS),
-    ing: dict(INGREDIENTS),
+    ing: new Map(INGREDIENTS.map((n) => [ingKey(n), n])),
   });
 
   // 表を読む。引用符の中のカンマと改行は値の一部にする。line は各行の始まりの行番号(1始まり)
@@ -113,7 +122,7 @@ const Import = (() => {
       const ing = [0, 1, 2].map((i) => {
         const raw = get(cells, `ing${i}`);
         if (!raw) return '';
-        const g = m.ing.get(norm(raw));
+        const g = m.ing.get(ingKey(raw));
         if (!g) { low.push('ing'); notes.push(`食材${i + 1}「${raw}」が辞書にありません。`); return raw; }
         return g;
       });
@@ -155,5 +164,5 @@ const Import = (() => {
     try { return new TextDecoder('shift_jis').decode(buffer); } catch (e) { return new TextDecoder('utf-8').decode(buffer); }
   }
 
-  return { parse, decode, table };
+  return { parse, decode, table, ingKey };
 })();
