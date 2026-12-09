@@ -1,5 +1,5 @@
 // tools/build_data.py の生成物。手で直さない。出どころは README.md を参照
-// 例外: モンメン・エルフーン(no 546・547)は、nitoyon/pokesleep-tool の src/data/pokemon.json(コミット 810edfaa)から手で足した(MIT License, Copyright (c) 2023-2026 nitoyon)。次に build_data.py で作り直すときは、取り込み元(nerolis-lab)に入っているか確かめる
+// 例外: モンメン・エルフーン(no 546・547)は、nitoyon/pokesleep-tool の src/data/pokemon.json(コミット 810edfaa)から手で足した(MIT License, Copyright (c) 2023-2026 nitoyon)。ガーディ(ヒスイ)・ウインディ(ヒスイ)(2026-12-07追加)も同じ元から手で足した。次に build_data.py で作り直すときは、取り込み元(nerolis-lab)に入っているか確かめる
 'use strict';
 
 const POKEMON = [
@@ -44,6 +44,8 @@ const POKEMON = [
   {"no":57,"name":"オコリザル","ing":["マメミート","あじわいキノコ","あまいミツ"],"amt":[2,1,4,2,4],"type":"fighting"},
   {"no":58,"name":"ガーディ","ing":["げきからハーブ","マメミート","モーモーミルク"],"amt":[2,3,4,5,5],"type":"fire"},
   {"no":59,"name":"ウインディ","ing":["げきからハーブ","マメミート","モーモーミルク"],"amt":[2,3,4,5,5],"type":"fire"},
+  {"no":58,"name":"ガーディ(ヒスイ)","ing":["げきからハーブ","あじわいキノコ","あったかジンジャー"],"amt":[2,2,4,3,4],"type":"rock"},
+  {"no":59,"name":"ウインディ(ヒスイ)","ing":["げきからハーブ","あじわいキノコ","あったかジンジャー"],"amt":[2,2,4,3,4],"type":"rock"},
   {"no":69,"name":"マダツボミ","ing":["あんみんトマト","ほっこりポテト","ふといながねぎ"],"amt":[5,4,7,6,4],"type":"grass"},
   {"no":70,"name":"ウツドン","ing":["あんみんトマト","ほっこりポテト","ふといながねぎ"],"amt":[5,4,7,6,4],"type":"grass"},
   {"no":71,"name":"ウツボット","ing":["あんみんトマト","ほっこりポテト","ふといながねぎ"],"amt":[5,4,7,6,4],"type":"grass"},

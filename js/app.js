@@ -46,8 +46,23 @@ function applyReading(row, read) {
   row.clues = read.clues;
   row.icon = read.icon;
   row.notes = [...read.warnings];
+  pickForm(row, sp.confidence === 'high');
   guessSpecies(row, read);
   applyIngredients(row);
+}
+
+// 名前が同じで姿だけ違う種族(ガーディ / ガーディ(ヒスイ) など)は、名前だけでは決まらない。
+// 読み取った名前で決めた種族のメインスキルが、読み取ったスキル名と食い違うとき、同じ名前の姿のうち、スキルが合うものがちょうど1つならそれにする(印を付けて確認を促す)
+function pickForm(row, sure) {
+  if (!row.species || !row.skillRead || Match.skillInfo(row.species, row.skillRead).state !== 'mismatch') return;
+  const base = (n) => n.replace(/\(.*$/, '');
+  const hit = POKEMON.filter((p) => base(p.name) === base(row.species) && p.name !== row.species && Match.skillInfo(p.name, row.skillRead).state === 'ok');
+  if (hit.length !== 1) return;
+  const from = row.species;
+  row.species = hit[0].name;
+  if (sure && row.shown === from) row.shown = row.species;
+  row.low.add('species');
+  row.notes = [...row.notes, `メインスキルから「${row.species}」の姿と判断しました(名前は「${from}」と読めました)。違うときはポケモンの欄で選び直してください`];
 }
 
 // 種族名が画面に出ない個体(ニックネームなど)の種族を、メインスキルと食材の手がかりから推定する。
