@@ -134,8 +134,20 @@ const Match = (() => {
       return n !== null && hit.length ? hit : options;
     };
 
+    // 個数でも決まらないときは、その枠の絵の色(上下の主な色)が合う食材に絞る(1つ目の枠が名札に隠れて比べられないとき用)
+    const byColor = (options, obs) => {
+      if (options.length < 2 || !obs || typeof INGREDIENT_COLORS === 'undefined') return options;
+      const ds = options.map((o) => (INGREDIENT_COLORS[o.g] ? colorDist(obs, INGREDIENT_COLORS[o.g]) : null));
+      if (ds.some((d) => d === null)) return options;
+      const min = Math.min(...ds);
+      if (min >= COLOR_MISMATCH) return options;
+      const hit = options.filter((o, i) => ds[i] === min);
+      return hit.length === 1 && ds.filter((d) => d !== min).every((d) => d - min >= 30) ? hit : options;
+    };
+
     // 2番目の枠
     let opts = byAmount([{ g: a, n: a30 }, { g: b, n: b30 }], clues.amount[0]);
+    if (clues.s21 === null) opts = byColor(opts, clues.color?.[0]);
     let second;
     if (opts.length === 1) second = opts[0].g;
     else if (clues.s21 === null) { second = b; low.push(1); }
@@ -144,6 +156,7 @@ const Match = (() => {
     // 3番目の枠
     opts = byAmount([{ g: a, n: a60 }, { g: b, n: b60 }, ...(c ? [{ g: c, n: c60 }] : [])], clues.amount[1]);
     const withA = opts.some((o) => o.g === a);
+    if (clues.s31 === null && clues.s32 === null) opts = byColor(opts, clues.color?.[1]);
     if (opts.length > 1) {
       const sameSecond = clues.s32 >= SAME;
       const same = opts.filter((o) => (o.g === second ? sameSecond : o.g === a ? clues.s31 >= SAME : false));

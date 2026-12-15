@@ -7,11 +7,11 @@ const Reader = (() => {
 
   const luma = (r, g, b) => 0.299 * r + 0.587 * g + 0.114 * b;
 
-  function getPixels(img) {
+  function getPixels(img, crop = null) {
     const c = document.createElement('canvas');
-    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    c.width = crop ? crop.w : img.naturalWidth; c.height = img.naturalHeight;
     const ctx = c.getContext('2d', { willReadFrequently: true });
-    ctx.drawImage(img, 0, 0);
+    if (crop) ctx.drawImage(img, crop.x, 0, crop.w, c.height, 0, 0, crop.w, c.height); else ctx.drawImage(img, 0, 0);
     const data = ctx.getImageData(0, 0, c.width, c.height).data;
     const W = c.width, H = c.height;
     const px = (x, y) => { const i = (Math.round(y) * W + Math.round(x)) * 4; return [data[i], data[i + 1], data[i + 2]]; };
@@ -36,6 +36,22 @@ const Reader = (() => {
       }
     }
     return bands.filter((b) => b.b - b.a >= W * 0.03);
+  }
+
+  // iPad など横に広い画面は、内容が中央の細い帯になり、左右に余白がある(スマホ用の位置の割り出しが合わない)。
+  // 緑の見出し帯の左右端から、内容の帯(幅と左端)を割り出す。帯の左端は幅の 0.0485、帯の長さは幅の 0.895(スマホの実測)
+  function contentColumn(P) {
+    const { W, H } = P;
+    for (let y = 0; y < H * 0.9; y++) {
+      if (![0.45, 0.5, 0.55].every((f) => isBandGreen(P.px(W * f, y)))) continue;
+      let a = null, b = null;
+      for (let x = 0; x < W; x++) if (isBandGreen(P.px(x, y))) { if (a === null) a = x; b = x; }
+      if (b - a < W * 0.3) continue;
+      const w = Math.round((b - a) / 0.895), x = Math.round(a - 0.0485 * w);
+      if (w >= W * 0.97 || x < 0 || x + w > W) return null; // 横いっぱいなら、切り出しても同じ
+      return { x, w };
+    }
+    return null;
   }
 
   function locate(P) {
@@ -372,9 +388,13 @@ const Reader = (() => {
   const berryFeature = (P, iy) => berryFeatureAt(P, 0.4946 * P.W, iy - P.W * 0.2074, P.W * 0.052);
 
   async function analyze(img) {
-    const P = getPixels(img), { W } = P;
-    const loc = locate(P);
+    let P = getPixels(img), loc = locate(P);
+    if (!loc) { // 目印が見つからないとき、内容が中央の帯になっている画面(iPad など)は、その帯だけに切り出して探し直す
+      const col = contentColumn(P);
+      if (col) { P = getPixels(img, col); loc = locate(P); }
+    }
     if (!loc) throw new Error('詳細画面の目印が見つかりません');
+    const { W } = P;
     const { digits, jpn } = await getWorkers();
     const { card, skill, status, frameBottom } = loc;
     const res = { sub: [], subColor: [], clues: {}, warnings: [], icon: iconOf(P, card) };
@@ -452,7 +472,8 @@ const Reader = (() => {
     const url = URL.createObjectURL(file);
     try {
       const img = await new Promise((ok, ng) => { const im = new Image(); im.onload = () => ok(im); im.onerror = () => ng(new Error('画像を開けませんでした')); im.src = url; });
-      const P = getPixels(img), loc = locate(P);
+      let P = getPixels(img), loc = locate(P);
+      if (!loc) { const col = contentColumn(P); if (col) { P = getPixels(img, col); loc = locate(P); } }
       if (!loc) return null;
       return await readSkillName(P, (await getWorkers()).jpn, loc.skill);
     } finally { URL.revokeObjectURL(url); }
@@ -467,5 +488,5 @@ const Reader = (() => {
     } finally { URL.revokeObjectURL(url); }
   }
 
-  return { read, readSkillNameOnly, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, isPrepared: () => prepared };
+  return { read, readSkillNameOnly, contentColumn, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, isPrepared: () => prepared };
 })();
