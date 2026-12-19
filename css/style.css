@@ -660,7 +660,7 @@ html.boxtab .box-flag { margin-top: 4px; }
 html.boxtab .box-top { border-bottom: 0; }
 /* 幅の狭い端末(320px など): 下のバーのボタンを詰めて、はみ出さないようにする */
 @media (max-width: 360px) { .box-bar { gap: 5px; padding-left: 6px; padding-right: 6px; } .box-bar button { padding-left: 9px; padding-right: 9px; font-size: 0.85rem; } .box-bar .sort-dir { flex-basis: 30px; width: 30px; } }
-:root { --css-version: '66'; } /* 「このアプリについて」に出す。js・index.html・sw.js の版と同じにする */
+:root { --css-version: '67'; } /* 「このアプリについて」に出す。js・index.html・sw.js の版と同じにする */
 
 /* 下のバーのチップの大きさを、にとよんさんの個体値計算機のBOXの下のバーに合わせる(高さ26px・文字12.8px・余白3.2/12.8px・間8px・丸み全開、並べ替えの向きは22px) */
 :root { --bar-h: calc(42px + max(19.2px, env(safe-area-inset-bottom, 0px))); }
@@ -707,9 +707,10 @@ html.boxtab .box-top { border-bottom: 0; }
 .lead { display: flex; align-items: center; gap: 6px; margin: 4px 0 0; color: var(--muted); font-size: 0.84rem; }
 
 /* ====== BOX の編集モーダル(小窓にすっきり収める) ====== */
-dialog.sheet-modal { width: min(94vw, 480px); max-height: 90vh; max-height: 90dvh; overflow: hidden; border-radius: 14px; }
+/* 幅: dialog の既定の最大幅(100% - 2em ほど)で 390px 幅だと 350px に縮み、サブスキル名の S/M/L が「…」で切れる。端から 6px まで広げる */
+dialog.sheet-modal { width: min(calc(100vw - 12px), 480px); max-width: calc(100vw - 12px); max-height: 90vh; max-height: 90dvh; overflow: hidden; border-radius: 14px; }
 dialog.sheet-modal[open] { display: flex; flex-direction: column; }
-dialog.sheet-modal .sheet-scroll { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 12px 8px; max-width: none; width: 100%; margin: 0; }
+dialog.sheet-modal .sheet-scroll { flex: 1 1 auto; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 10px 8px 8px; max-width: none; width: 100%; margin: 0; }
 dialog.sheet-modal .sheet-row { padding: 0; border: 0; display: flex; flex-direction: column; gap: 6px; }
 dialog.sheet-modal .field > span { font-size: 0.72rem; line-height: 1.2; margin-bottom: 1px; }
 dialog.sheet-modal input[type="text"], dialog.sheet-modal input[type="number"], dialog.sheet-modal select { min-height: 34px; padding: 3px 6px; }
@@ -733,6 +734,7 @@ dialog.sheet-modal .skill-row { grid-template-columns: minmax(0, 1fr) 5.8rem; ga
 dialog.sheet-modal .skill-name .sk-body { min-height: 34px; }
 dialog.sheet-modal .sk-val { font-size: 0.9rem; }
 dialog.sheet-modal .sub-grid { gap: 4px 6px; }
+dialog.sheet-modal .sub-grid select { padding-left: 4px; padding-right: 2px; }
 dialog.sheet-modal .nature-row { gap: 6px; align-items: center; }
 dialog.sheet-modal .nature-row .field select { border: 2px solid var(--lv-color); }
 dialog.sheet-modal .nature-row .field.low select { border-color: var(--low-line); }
