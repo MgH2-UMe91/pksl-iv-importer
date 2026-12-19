@@ -1,7 +1,7 @@
 // tools/build_skills.js の生成物。手で直さない。
 // 種族ごとのメインスキル名。nitoyon/pokesleep-tool の src/data/pokemon.json と src/i18n/ja/skills.json を写したもの(MIT License, Copyright (c) 2023-2026 nitoyon)。ライセンス全文: THIRD-PARTY-LICENSES.txt
-// 取得元のコミット: https://github.com/nitoyon/pokesleep-tool/tree/82ce24f3f6bf01b9f518b2120f22641e32b3b6b4
-// スキルが不明な個体は入れていない: なし
+// 取得元のコミット: https://github.com/nitoyon/pokesleep-tool/tree/59b08da54e29bcda9f877be31dc832a4618bdc1a
+// スキルが不明な個体は入れていない: リオル(ホリデー)
 'use strict';
 
 // 種族名 -> メインスキル名(姿違いのスキルは「ばけのかわ (きのみバースト)」のように括弧で付く)
