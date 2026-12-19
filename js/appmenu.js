@@ -9,8 +9,7 @@ const AppMenu = (() => {
     const now = Theme.load();
     for (const mode of Theme.MODES) {
       const b = g(`theme-${mode}`);
-      b.setAttribute('aria-checked', String(mode === now));
-      b.textContent = `${mode === now ? '✓ ' : '　'}${Theme.LABELS[mode]}`;
+      b.setAttribute('aria-pressed', String(mode === now));
     }
   }
 

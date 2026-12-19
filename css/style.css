@@ -430,6 +430,9 @@ html.modal-open, html.modal-open body, html.modal-open .app { overflow: hidden; 
 .bar #app-menu-btn { min-height: 44px; width: 44px; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font-size: 1.4rem; line-height: 1; }
 .bar-menu { top: calc(100% - 2px); right: 8px; min-width: 200px; color: var(--text); }
 .bar-menu hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: 2px 0; }
+.bar-menu .themesw { display: flex; justify-content: center; gap: 4px; margin: 4px auto; padding: 4px; background: var(--panel2); border-radius: 999px; width: fit-content; }
+.bar-menu .themesw button { display: grid; place-items: center; width: 40px; height: 34px; min-height: 34px; padding: 0; border: 0; border-radius: 999px; background: none; color: var(--muted); text-align: center; }
+.bar-menu .themesw button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, .18); }
 .menu-head { padding: 4px 12px 0; font-size: 0.78rem; color: var(--muted); }
 .about-list { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 6px; font-size: 0.95rem; }
 .about-list a { color: var(--accent); }
