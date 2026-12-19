@@ -33,6 +33,7 @@ function applyReading(row, read) {
   row.candidates = sp.candidates;
   if (sp.confidence === 'low') row.low.add('species');
   if (!sp.species && !sp.nickname) row.low.add('nickname'); // 名前を読めなかった。どの個体か見分けられるよう確認を促す
+  if (read.nameRetried && sp.nickname) row.low.add('nickname'); // 読み直して読めた名前は誤読があり得る(「時雨」が「時十」など)
 
   const take = (key, m) => { if (m.confidence === 'low') row.low.add(key); return m.value; };
   row.nature = take('nature', Match.nature(read.nature));

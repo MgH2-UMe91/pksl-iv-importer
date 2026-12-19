@@ -739,6 +739,24 @@ async function loadTests() {
   eq('作成の失敗で止まらない', await outcome(Reader.startWorker(() => Promise.reject(new Error('x')), 'eng', {}, 1000)), '失敗');
   eq('言語データの失敗で止まらない', await outcome(Reader.startWorker((lang, o) => { o.errorHandler('404'); return never; }, 'eng', {}, 1000)), '失敗');
   eq('返事がなくても時間切れで止まらない', await outcome(Reader.startWorker(() => never, 'eng', {}, 10)), '失敗');
+  // 名前: 太い字の短い名前は Otsu の二値化で行ごと捨てられて空になることがある(iPhone で「時雨」が空になった)。空のときだけ Sauvola で読み直し、設定は元に戻す
+  const fakeJpn = (byMethod) => {
+    const w = { method: '0', calls: [], setParameters: async (p) => { if (p.thresholding_method) w.method = p.thresholding_method; }, recognize: async () => { w.calls.push(w.method); return { data: { text: byMethod[w.method] ?? '' } }; } };
+    return w;
+  };
+  {
+    const w = fakeJpn({ 0: '', 2: '時 雨\n' });
+    eq('名前: 空なら Sauvola で読み直す', [await Reader.readName(w, null), w.calls, w.method], [{ text: '時雨', retried: true }, ['0', '2'], '0']);
+  }
+  {
+    const w = fakeJpn({ 0: 'ムウマ', 2: 'ちがう' });
+    eq('名前: 読めたら読み直さない(今の結果を変えない)', [await Reader.readName(w, null), w.calls], [{ text: 'ムウマ', retried: false }, ['0']]);
+  }
+  {
+    const w = fakeJpn({});
+    w.recognize = async () => { if (w.method === '2') throw new Error('x'); return { data: { text: '' } }; };
+    eq('名前: 読み直しで失敗しても二値化の設定を元に戻す', [await outcome(Reader.readName(w, null)), w.method], ['失敗', '0']);
+  }
   // 公開のたびに、4つの版(sw.js・index.html・style.css・appmenu.js)がそろっていること
   const txt = async (u) => (await fetch(u, { cache: 'no-store' })).text();
   const [swT, htmlT, cssT, amT] = [await txt('../sw.js'), await txt('../index.html'), await txt('../css/style.css'), await txt('../js/appmenu.js')];

@@ -189,6 +189,22 @@ const Reader = (() => {
   }
   const ocr = async (worker, canvas) => (await worker.recognize(canvas)).data.text.replace(/\s/g, '');
 
+  // 名前を読む。太い字の短い名前(「時雨」など)は、Tesseract が二値化のあと行ごと捨てて空を返すことがある。
+  // 拡大のときの補間のわずかな違い(ブラウザで違う)で読めたり空になったりし、iPhone の Safari でだけ空になった。
+  // 空のときだけ、二値化を Sauvola(場所ごとにしきい値を決め、太い字が細めに残る)に変えて読み直す。読めたときの結果は変えない
+  const SAUVOLA = '2', OTSU = '0';
+  // 読み直した結果は誤読があり得る(「時雨」が「時十」など)ので retried で知らせる
+  async function readName(jpn, canvas) {
+    const text = await ocr(jpn, canvas);
+    if (text) return { text, retried: false };
+    await jpn.setParameters({ thresholding_method: SAUVOLA });
+    try {
+      return { text: await ocr(jpn, canvas), retried: true };
+    } finally {
+      await jpn.setParameters({ thresholding_method: OTSU });
+    }
+  }
+
   // 枠の右下の「x7」の数字を読む。細い「1」は大きさを変えると読めることがある
   async function readAmount(P, digits, x, y, halfH = 0.013) {
     const W = P.W;
@@ -406,7 +422,9 @@ const Reader = (() => {
     for (let x = W * 0.2; x < W * 0.36; x++) {
       for (let y = ny0; y < ny1; y += 2) if (isTextGreen(P.px(x, y))) { nx = x; break; }
     }
-    res.name = await ocr(jpn, cropText(P, nx + W * 0.008, ny0, W * 0.56, ny1));
+    const name = await readName(jpn, cropText(P, nx + W * 0.008, ny0, W * 0.56, ny1));
+    res.name = name.text;
+    res.nameRetried = name.retried;
 
     // ポケモンのレベル: 名札の緑の「Lv. 23」の数字だけを読む
     const x0 = Math.round(W * 0.2), cols = [];
@@ -488,5 +506,5 @@ const Reader = (() => {
     } finally { URL.revokeObjectURL(url); }
   }
 
-  return { read, readSkillNameOnly, contentColumn, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, isPrepared: () => prepared };
+  return { read, readName, readSkillNameOnly, contentColumn, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, isPrepared: () => prepared };
 })();
