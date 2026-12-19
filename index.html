@@ -7,8 +7,8 @@
 <title>IV Importer</title>
 <meta name="apple-mobile-web-app-title" content="IV Importer">
 <meta name="application-name" content="IV Importer">
-<meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#12161c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#162244" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#12101b" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
 <link rel="icon" href="icons/icon-32.png" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -32,7 +32,7 @@ try { var t = localStorage.getItem('iv-importer-theme'); if (t === 'light' || t 
     <button id="theme-light" type="button" role="menuitemradio" aria-checked="false">　ライト</button>
     <button id="theme-dark" type="button" role="menuitemradio" aria-checked="false">　ダーク</button>
     <hr>
-    <button id="install-open" type="button" role="menuitem">ホーム画面に追加</button>
+    <button id="install-open" type="button" role="menuitem">アプリにする</button>
     <button id="about-open" type="button" role="menuitem">このアプリについて</button>
   </div>
 </header>
@@ -63,24 +63,26 @@ try { var t = localStorage.getItem('iv-importer-theme'); if (t === 'light' || t 
   </section>
 
   <section id="level-section" hidden>
-    <h2>2. 全員に一括で指定する</h2>
-    <h3>レベル <small>(読取 = 画面から読んだ値)</small></h3>
-    <div id="levels" class="chips"></div>
-    <h3>スキルレベル <small>(読取 = 画面から読んだ値)</small></h3>
-    <div id="skill-levels" class="chips"></div>
-    <h3>一緒に眠った時間</h3>
-    <select id="ribbon-all" aria-label="一緒に眠った時間を全員に指定"></select>
-    <h3>銀種</h3>
-    <label class="check"><input id="seed-all" type="checkbox">全員に銀種を使う</label>
-    <details class="rule">
-      <summary>変わり方</summary>
-      <p class="note">サブスキルを銀種で上げた状態で CSV を作ります。通常のサブスキルは S が M になります(同じ名前の M をすでに持っていると変わりません)。最大所持数アップは、S だけなら M、M だけなら L、S と M の両方なら M が L になります(S は残ります)。1匹ずつの切り替えは、下の一覧でできます。BOXに保存した個体は、銀種を使った後のサブスキルで保存されます(戻したあとに銀種を使うと、そこからさらに一段上がります)。</p>
-    </details>
+    <div class="h2row"><h2>2. 全員に一括で指定する</h2></div>
+    <p class="headnote">「読取」は画面から読んだ値のままにします</p>
+    <div class="bulk-grid">
+      <span class="lbl">レベル</span>
+      <div id="levels" class="seg"></div>
+      <label class="lbl" for="skill-level-all">スキルLv</label>
+      <select id="skill-level-all" aria-label="スキルレベルを全員に指定"></select>
+      <label class="lbl" for="ribbon-all">眠った時間</label>
+      <div class="pair">
+        <select id="ribbon-all" aria-label="一緒に眠った時間を全員に指定"></select>
+        <span class="seed-pair"><label class="check"><input id="seed-all" type="checkbox">銀種</label><button id="seed-tip-btn" type="button" class="info" aria-expanded="false" aria-controls="seed-tip" aria-label="銀種の変わり方">i</button></span>
+      </div>
+    </div>
+    <p id="seed-tip" class="tip" hidden>サブスキルを銀種で上げた状態で CSV を作ります。通常のサブスキルは S が M になります(同じ名前の M をすでに持っていると変わりません)。最大所持数アップは、S だけなら M、M だけなら L、S と M の両方なら M が L になります(S は残ります)。1匹ずつの切り替えは、下の一覧でできます。BOXに保存した個体は、銀種を使った後のサブスキルで保存されます(戻したあとに銀種を使うと、そこからさらに一段上がります)。</p>
   </section>
 
   <section id="list-section" hidden>
     <h2>3. 確認・編集する</h2>
-    <p class="note">オレンジの枠の項目は読み取りの自信が低いので確認してください。青色の欄は青、金色の欄は金のサブスキルです。色違い・ミント・一緒に眠った時間は画面の文字から読めないので、手で指定してください。ミントは1匹ずつ指定します。</p>
+    <p class="lead">オレンジの枠は読み取りの自信が低い項目です。<button id="list-tip-btn" type="button" class="info" aria-expanded="false" aria-controls="list-tip" aria-label="説明の全文">i</button></p>
+    <p id="list-tip" class="tip" hidden>オレンジの枠の項目は読み取りの自信が低いので確認してください。青色の欄は青、金色の欄は金のサブスキルです。色違い・ミント・一緒に眠った時間は画面の文字から読めないので、手で指定してください。ミントは1匹ずつ指定します。</p>
     <div id="unresolved" class="unresolved" hidden>
       <h3>種族が決まっていない個体</h3>
       <p class="note">ニックネームの個体は種族名が画面に出ません。絵とニックネームを見て、同じ種族の個体にチェックを入れ、種族を選んでまとめて決められます。決めたあとも1匹ずつ直せます。</p>
@@ -134,6 +136,9 @@ try { var t = localStorage.getItem('iv-importer-theme'); if (t === 'light' || t 
       <div id="box-grid" class="box-grid"></div>
       <div id="box-cell-menu" class="pop-menu" role="menu" hidden>
         <button type="button" role="menuitem" id="cell-edit"><i aria-hidden="true">✎</i>編集</button>
+        <button type="button" role="menuitem" id="cell-copy"><i aria-hidden="true">⎘</i>CSVをコピー</button>
+        <button type="button" role="menuitem" id="cell-save"><i aria-hidden="true">↓</i>CSVを保存</button>
+        <hr>
         <button type="button" role="menuitem" id="cell-move"><i aria-hidden="true">↔</i><span id="cell-move-label">BOX2へ移動</span></button>
         <button type="button" role="menuitem" id="cell-dup"><i aria-hidden="true">⧉</i>複製</button>
         <button type="button" role="menuitem" id="cell-delete" class="danger-text"><i aria-hidden="true">⊖</i>削除</button>
@@ -238,12 +243,19 @@ try { var t = localStorage.getItem('iv-importer-theme'); if (t === 'light' || t 
   </div>
 </dialog>
 
-<dialog id="box-sheet" class="sheet" aria-label="個体の編集">
+<dialog id="box-sheet" class="modal sheet-modal" aria-label="個体の編集">
   <div class="sheet-scroll"><div class="row sheet-row" id="box-sheet-row"></div></div>
+  <p id="sheet-status" class="sheet-status" role="status"></p>
   <div class="sheet-nav">
-    <button id="sheet-prev" type="button" aria-label="前の個体">‹</button>
-    <button id="sheet-close" type="button" aria-label="閉じる" autofocus>✕</button>
-    <button id="sheet-next" type="button" aria-label="次の個体">›</button>
+    <div class="sheet-csv-btns">
+      <button id="sheet-copy" type="button">CSVコピー</button>
+      <button id="sheet-save" type="button">保存</button>
+    </div>
+    <div class="sheet-move-btns">
+      <button id="sheet-prev" type="button" aria-label="前の個体">‹</button>
+      <button id="sheet-next" type="button" aria-label="次の個体">›</button>
+      <button id="sheet-close" type="button" class="primary" aria-label="閉じる" autofocus>閉じる</button>
+    </div>
   </div>
 </dialog>
 
@@ -270,6 +282,7 @@ try { var t = localStorage.getItem('iv-importer-theme'); if (t === 'light' || t 
     <p class="note">このアプリや個体値計算機からエクスポートしたCSV・TSVを貼り付けて、「インポート」を押してください。1行目の列名は必須です。</p>
     <div class="actions"><label class="button" id="box-import-pick">ファイルを選ぶ<input id="box-import-file" type="file" hidden></label></div>
     <textarea id="box-import-text" rows="9" placeholder="ここに長押しで貼り付けてください(1行目が列名のCSV)" autocomplete="off" aria-label="貼り付け欄"></textarea>
+    <label class="check"><input id="box-import-evolve" type="checkbox">全員進化させる(最終進化にする)</label>
     <p id="box-import-warn" class="box-warn" role="status"></p>
     <p id="box-import-result" class="note" role="status"></p>
     <ul id="box-import-problems" class="import-problems"></ul>

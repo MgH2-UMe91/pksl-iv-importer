@@ -158,11 +158,44 @@ const Import = (() => {
     return result;
   }
 
+  // 取り込んだ個体をそれぞれ最終進化にする(系統は data/evolution.js)。
+  // 進化先が1つに決まれば最終進化形に変え、2つ以上ある種族は勝手に決めずそのままにして印(evoBranch)を付ける
+  function evolveRow(row) {
+    if (!row.species || !Match.find(row.species)) return 'skip';
+    const finals = Match.finals(row.species);
+    if (finals.length > 1) {
+      row.evoBranch = true;
+      return 'branch';
+    }
+    const target = finals[0];
+    if (!target || target === row.species) return 'same';
+    row.species = target;
+    const p = Match.find(target);
+    if (p) {
+      const own = p.myth ?? p.ing;
+      row.ing = row.ing.map((g) => (own.includes(g) ? g : ''));
+      if (!p.myth) row.ing[0] = p.ing[0];
+      else row.ing = Match.fillMyth(target, row.ing);
+      if (row.ing[1] && !p.myth && row.ing[1] === p.ing[2]) row.ing[1] = '';
+    }
+    return 'evolved';
+  }
+
+  function evolveRows(rows) {
+    let evolved = 0, branched = 0;
+    for (const row of rows) {
+      const r = evolveRow(row);
+      if (r === 'evolved') evolved++;
+      else if (r === 'branch') branched++;
+    }
+    return { evolved, branched };
+  }
+
   // ファイルの中身(バイト列)を文字にする。UTF-8 で読めなければ Shift_JIS(Excel の保存など)として読む
   function decode(buffer) {
     try { return new TextDecoder('utf-8', { fatal: true }).decode(buffer); } catch (e) { /* 次へ */ }
     try { return new TextDecoder('shift_jis').decode(buffer); } catch (e) { return new TextDecoder('utf-8').decode(buffer); }
   }
 
-  return { parse, decode, table, ingKey };
+  return { parse, decode, table, ingKey, evolveRow, evolveRows };
 })();

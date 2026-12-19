@@ -284,7 +284,63 @@ const BoxUi = (() => {
     toast('複製しました(いちばん最後に追加しています)。');
   }
 
-  // ---------- 個体の編集画面(全画面のシート) ----------
+  function downloadCsv(text, filename) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' }));
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  // メニューの「CSVをコピー」「CSVを保存」: 選んだ1匹だけを js/csv.js の形式で出力する
+  async function copyCell() {
+    const i = selected;
+    if (i === null) return;
+    const a = boxes[active - 1].rows[i];
+    closeMenus();
+    if (Box.needsCheck(a)) { toast('確認が必要な項目があるため出力できません。編集で直してからお試しください。'); return; }
+    await writeClipboard(Box.csv([a]));
+    toast('1匹のCSVをコピーしました。');
+  }
+
+  function saveCell() {
+    const i = selected;
+    if (i === null) return;
+    const a = boxes[active - 1].rows[i];
+    closeMenus();
+    if (Box.needsCheck(a)) { toast('確認が必要な項目があるため出力できません。編集で直してからお試しください。'); return; }
+    downloadCsv(Box.csv([a]), Box.singleFileName(a));
+    toast('1匹のCSVを保存しました。');
+  }
+
+  // ---------- 個体の編集画面(モーダル) ----------
+  let sheetStatusTimer = 0;
+  function showSheetStatus(text, warn = false) {
+    const el = g('sheet-status');
+    el.textContent = text;
+    el.classList.toggle('warn', warn);
+    clearTimeout(sheetStatusTimer);
+    if (text) sheetStatusTimer = setTimeout(() => { el.textContent = ''; el.classList.remove('warn'); }, 2800);
+  }
+
+  async function copySheetCsv() {
+    if (!sheet) return;
+    persist();
+    const packed = Box.pack(sheet.row);
+    if (Box.needsCheck(packed)) { showSheetStatus('確認が必要な項目があるため出力できません。', true); return; }
+    await writeClipboard(Box.csv([packed]));
+    showSheetStatus('CSVをコピーしました。');
+  }
+
+  function saveSheetCsv() {
+    if (!sheet) return;
+    persist();
+    const packed = Box.pack(sheet.row);
+    if (Box.needsCheck(packed)) { showSheetStatus('確認が必要な項目があるため出力できません。', true); return; }
+    downloadCsv(Box.csv([packed]), Box.singleFileName(packed));
+    showSheetStatus('CSVを保存しました。');
+  }
+
   const NATURE_UP = '▲', NATURE_DOWN = '▼';
   const fxHtml = (nature) => {
     const fx = Box.natureEffect(nature);
@@ -296,34 +352,37 @@ const BoxUi = (() => {
     const own = Match.ingredientsOf(row.species) ?? INGREDIENTS;
     const lv = Number.isFinite(row.level) ? row.level : '';
     const skills = ['', 1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}"${n === row.skillLevel ? ' selected' : ''}>${n === '' ? '(なし)' : `Lv.${n}`}</option>`).join('');
+    const branchNote = row.evoBranch
+      ? `<div class="evo-branch-note"><span>進化先が2つ以上あるため、そのままにしています。</span><button type="button" data-clear-branch>このまま確定</button></div>`
+      : '';
     return `
-    <div class="sheet-top">
-      <label class="field sheet-nick" data-key="nickname"><input type="text" data-edit="nickname" value="${esc(row.nickname)}" placeholder="ニックネーム" autocomplete="off" aria-label="ニックネーム"></label>
-    </div>
-    <div class="sheet-block">
+    <div class="sheet-pair">
       <div class="field" data-key="species"><span>ポケモン</span>
         <input type="text" data-species value="${esc(row.species)}" placeholder="名前で検索" autocomplete="off">
       </div>
-      ${evolutionField(row)}
+      <label class="field" data-key="nickname"><span>ニックネーム</span>
+        <input type="text" data-edit="nickname" value="${esc(row.nickname)}" placeholder="ニックネーム" autocomplete="off">
+      </label>
     </div>
-    <div class="sheet-block">
-      <label class="field" data-key="level"><span>レベル</span><input type="number" data-edit="level" min="1" max="100" value="${lv}" inputmode="numeric"></label>
+    ${evolutionField(row)}${branchNote}
+    <div class="sheet-lv-row">
+      <label class="field sheet-lv-num" data-key="level"><span>Lv</span><input type="number" data-edit="level" min="1" max="100" value="${lv}" inputmode="numeric" aria-label="レベル"></label>
       <div class="lv-slider"><button type="button" data-lv-step="-1" aria-label="レベルを1下げる">◀</button><input type="range" data-edit="level" min="1" max="100" value="${lv === '' ? 1 : lv}" aria-label="レベルのスライダー"><button type="button" data-lv-step="1" aria-label="レベルを1上げる">▶</button></div>
     </div>
-    <div class="sheet-block">${ingredientField(row, own)}</div>
-    <h3 class="band">メインスキル・サブスキル</h3>
-    <div class="sheet-block">
+    <div class="sheet-ing">${ingredientField(row, own)}</div>
+    <div class="sheet-sec">
       <div class="skill-row">
         <div class="field skill-name" data-key="skillName"><span>メインスキル</span><div class="sk-body" data-skill-name>${skillNameHtml(row)}</div></div>
-        <label class="field" data-key="skillLevel"><span>レベル</span><select data-edit="skillLevel">${skills}</select></label>
+        <label class="field" data-key="skillLevel"><span>スキルLv</span><select data-edit="skillLevel">${skills}</select></label>
       </div>
       <div class="sub-grid">${row.sub.map((s, i) => selectField(`Lv${[10, 25, 50, 75, 100][i]}`, `sub${i}`, s, SUBSKILLS)).join('')}</div>
     </div>
-    <h3 class="band">詳細ステータス</h3>
-    <div class="sheet-block">
+    <div class="sheet-sec">
       <div class="nature-row">${selectField('性格', 'nature', row.nature, NATURES)}<div class="fx" aria-label="性格の補正">${fxHtml(row.nature)}</div></div>
-      <label class="field" data-key="ribbon"><span>一緒に眠った時間</span><select data-edit="ribbon">${RIBBONS.map((h) => `<option value="${h}"${h === row.ribbon ? ' selected' : ''}>${RIBBON_LABELS[h]}</option>`).join('')}</select></label>
-      <div class="checks"><label class="check"><input type="checkbox" data-edit="shiny"${row.shiny ? ' checked' : ''}>色違い</label><label class="check"><input type="checkbox" data-edit="mint"${row.mint ? ' checked' : ''}>ミント使用</label></div>
+      <div class="sheet-tail-row">
+        <label class="field" data-key="ribbon"><span>眠った時間</span><select data-edit="ribbon">${RIBBONS.map((h) => `<option value="${h}"${h === row.ribbon ? ' selected' : ''}>${RIBBON_LABELS[h]}</option>`).join('')}</select></label>
+        <div class="checks"><label class="check"><input type="checkbox" data-edit="shiny"${row.shiny ? ' checked' : ''}>色違い</label><label class="check"><input type="checkbox" data-edit="mint"${row.mint ? ' checked' : ''}>ミント</label></div>
+      </div>
     </div>
     <p class="seed-note" hidden></p>
     <ul class="messages"></ul>`;
@@ -343,6 +402,7 @@ const BoxUi = (() => {
     sheetEl().dataset.id = row.id;
     sheetEl().innerHTML = sheetHtml(row);
     refreshRow(row, sheetEl());
+    showSheetStatus('');
     updateSheetNav();
     g('box-sheet').querySelector('.sheet-scroll').scrollTop = 0;
   }
@@ -477,11 +537,7 @@ const BoxUi = (() => {
   }
 
   function file() {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([Box.csv(boxes[active - 1].rows)], { type: 'text/csv' }));
-    a.download = Box.fileName(nameOf(active));
-    a.click();
-    URL.revokeObjectURL(a.href);
+    downloadCsv(Box.csv(boxes[active - 1].rows), Box.fileName(nameOf(active)));
   }
 
   function clear() {
@@ -678,6 +734,7 @@ const BoxUi = (() => {
     closeAsk();
     g('box-import-title').textContent = `${nameOf(active)}にインポート`;
     g('box-import-text').value = '';
+    g('box-import-evolve').checked = false;
     clearImportMessages();
     g('box-import-done').textContent = '';
     document.documentElement.classList.add('modal-open'); // 後ろの画面がスクロールしないようにする
@@ -714,6 +771,8 @@ const BoxUi = (() => {
       g('box-import-warn').textContent = `${nameOf(n)}にはあと${plan.room}匹しか入りません。${count}匹は入らないので、${nameOf(3 - n)}へ読み込むか、CSVの個体を減らしてください。`;
       return;
     }
+    const evolveOn = g('box-import-evolve').checked;
+    const evo = evolveOn ? Import.evolveRows(r.rows) : { evolved: 0, branched: 0 };
     const rows = data.rows.concat(r.rows.map(Box.pack));
     if (!Box.save(n, { name: data.name, rows })) {
       g('box-import-warn').textContent = '保存できませんでした。端末の空き容量や、ブラウザの設定を確かめてください。';
@@ -721,7 +780,10 @@ const BoxUi = (() => {
     }
     boxes[n - 1] = Box.load(n);
     const check = r.rows.filter((x) => Box.needsCheck(Box.pack(x))).length;
-    const done = `${count}匹を${nameOf(n)}に追加しました。${check ? `うち${check}匹は確認が必要です(オレンジ枠の箱を押して直してください)。` : ''}${r.problems.length ? ` 読めなかった行: ${r.problems.map((x) => `${x.line ? `${x.line}行目: ` : ''}${x.message}`).join(' ')}` : ''}`;
+    const evoNote = evolveOn
+      ? `${evo.evolved ? ` うち${evo.evolved}匹を最終進化にしました。` : ''}${evo.branched ? ` 進化先が複数ある${evo.branched}匹はそのままにしてオレンジ枠の印を付けました。` : ''}`
+      : '';
+    const done = `${count}匹を${nameOf(n)}に追加しました。${evoNote}${check ? ` うち${check}匹は確認が必要です(オレンジ枠の箱を押して直してください)。` : ''}${r.problems.length ? ` 読めなかった行: ${r.problems.map((x) => `${x.line ? `${x.line}行目: ` : ''}${x.message}`).join(' ')}` : ''}`;
     closeImport(); // 成功したら閉じる(貼り付け欄も空になる)
     onlyFlag = false;
     renderAll();
@@ -881,6 +943,8 @@ const BoxUi = (() => {
     g('ask-dialog').addEventListener('cancel', () => document.documentElement.classList.remove('modal-open'));
     g('ask-dialog').addEventListener('close', () => document.documentElement.classList.remove('modal-open'));
     g('cell-edit').addEventListener('click', () => { const i = selected; if (i !== null) openSheet(i); });
+    g('cell-copy').addEventListener('click', copyCell);
+    g('cell-save').addEventListener('click', saveCell);
     g('cell-delete').addEventListener('click', deleteCell);
     g('cell-move').addEventListener('click', moveCell);
     g('cell-dup').addEventListener('click', duplicateCell);
@@ -907,12 +971,21 @@ const BoxUi = (() => {
     g('tab-clear').addEventListener('click', () => { closeMenus(); clear(); });
     g('box-file').addEventListener('click', () => { closeMenus(); file(); });
     g('box-copy').addEventListener('click', () => { closeMenus(); copy(); });
-    // 編集画面(全画面)。入力・進化・種族の検索は、3の行と同じ処理
+    // 編集画面(モーダル)。入力・進化・種族の検索は、3の行と同じ処理
     bindRowEvents(g('box-sheet'));
     g('box-sheet').addEventListener('click', (ev) => {
+      if (ev.target === g('box-sheet')) { closeSheet(); return; }
       const s = ev.target.closest('[data-lv-step]');
-      if (s && sheet) stepLevel(Number(s.dataset.lvStep));
+      if (s && sheet) { stepLevel(Number(s.dataset.lvStep)); return; }
+      if (ev.target.closest('[data-clear-branch]') && sheet) {
+        sheet.row.evoBranch = false;
+        sheet.row.low.delete('evolution');
+        renderRow(sheet.row);
+        showSheetStatus('そのまま確定しました。');
+      }
     });
+    g('sheet-copy').addEventListener('click', copySheetCsv);
+    g('sheet-save').addEventListener('click', saveSheetCsv);
     g('sheet-prev').addEventListener('click', () => moveSheet(-1));
     g('sheet-next').addEventListener('click', () => moveSheet(1));
     g('sheet-close').addEventListener('click', closeSheet);

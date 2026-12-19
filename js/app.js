@@ -383,7 +383,7 @@ function setSkillLevel(level) {
     row.skillLevel = level ?? row.readSkill;
     $('rows').querySelector(`[data-id="${row.id}"] [data-edit="skillLevel"]`).value = row.skillLevel;
   }
-  for (const b of $('skill-levels').children) b.classList.toggle('selected', b.dataset.level === String(level));
+  $('skill-level-all').value = level === null ? '' : String(level);
   refresh();
 }
 
@@ -391,6 +391,8 @@ function setSkillLevel(level) {
 function evolveTo(row, name) {
   row.species = name;
   row.pending = false;
+  row.evoBranch = false;
+  row.low.delete('evolution');
   const p = Match.find(name);
   const own = p.myth ?? p.ing;
   row.ing = row.ing.map((g) => (own.includes(g) ? g : ''));
@@ -413,7 +415,9 @@ function setSpecies(row, name) {
   row.species = name;
   row.shown = name;
   row.pending = false;
+  row.evoBranch = false;
   row.low.delete('species');
+  row.low.delete('evolution');
   row.candidates = [];
   const p = Match.find(name);
   if (p) {
@@ -540,20 +544,21 @@ function init() {
     $('levels').append(b);
   }
 
-  for (const level of [null, ...SKILL_LEVELS]) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = level === null ? '読取' : String(level);
-    b.dataset.level = String(level);
-    if (level === null) b.setAttribute('aria-label', '読み取った値');
-    b.classList.toggle('selected', level === null);
-    b.addEventListener('click', () => setSkillLevel(level));
-    $('skill-levels').append(b);
-  }
+  $('skill-level-all').innerHTML = `<option value="">読取</option>` + SKILL_LEVELS.map((lv) => `<option value="${lv}">Lv${lv}</option>`).join('');
+  $('skill-level-all').addEventListener('change', (ev) => setSkillLevel(ev.target.value === '' ? null : Number(ev.target.value)));
 
   $('seed-all').addEventListener('change', (ev) => setSeedAll(ev.target.checked));
   $('ribbon-all').innerHTML = `<option value="" disabled hidden>(1匹ずつ指定)</option>` + RIBBONS.map((h) => `<option value="${h}">${RIBBON_LABELS[h]}</option>`).join('');
   $('ribbon-all').addEventListener('change', (ev) => setRibbonAll(Number(ev.target.value)));
+
+  const bindTip = (btnId, tipId) => $(btnId).addEventListener('click', () => {
+    const tip = $(tipId);
+    const open = tip.hidden;
+    tip.hidden = !open;
+    $(btnId).setAttribute('aria-expanded', String(open));
+  });
+  bindTip('seed-tip-btn', 'seed-tip');
+  bindTip('list-tip-btn', 'list-tip');
 
   // 種族が決まっていない個体の一括選択
   $('unresolved-list').addEventListener('change', (ev) => {

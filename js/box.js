@@ -14,19 +14,23 @@ const Box = (() => {
   const nameOf = (data, n) => data.name || defaultName(n);
   // ファイル名に使えない記号は _ にする
   const fileName = (name) => `${String(name).replace(/[\\/:*?"<>|]/g, '_')}.csv`;
+  const singleFileName = (a) => fileName(a[0] || a[1] || 'pokemon');
 
   // 1 匹を短い配列にして保存する。順番: ニックネーム, 種族, レベル, スキルレベル, 食材×3, 性格, サブ×5, 色違い, ミント, 眠った時間, ミュウの選んだメインスキル(版62から。前の版の保存は10個で、未選択として読む)
+  // 分岐進化が未決の印(evoBranch)が付いている個体だけ、12項目目に 1 を付ける(通常の個体は11項目のまま)
   // 銀種を使っている個体は、使った後のサブスキル(CSV に出る値)をそのまま保存し、銀種の印は残さない
   const pack = (row) => [
     row.nickname, row.species, Number.isFinite(row.level) ? row.level : null, row.skillLevel === '' ? null : row.skillLevel,
     row.ing.slice(0, 3), row.nature, row.sub.slice(0, 5), row.shiny ? 1 : 0, row.mint ? 1 : 0, row.ribbon || 0,
     Match.isVersatile(row.species) ? Match.versatileOf(row.versatile) : '',
+    ...(row.evoBranch ? [1] : []),
   ];
   const unpack = (a) => ({
     nickname: a[0], species: a[1], level: a[2] ?? NaN, skillLevel: a[3] ?? '',
     ing: Match.fillMyth(a[1], a[4]), nature: a[5], sub: [...a[6]], shiny: a[7] === 1, mint: a[8] === 1, ribbon: a[9] || 0,
     versatile: Match.versatileOf(a[10]),
     seed: false, base: null, // 銀種を使った後のサブスキルが、その個体のサブスキルとして保存される。戻したときは銀種のチェックなしから始める
+    ...(a[11] === 1 ? { evoBranch: true } : {}),
   });
   const valid = (a) => Array.isArray(a) && a.length >= 10 && Array.isArray(a[4]) && a[4].length === 3 && Array.isArray(a[6]) && a[6].length === 5;
 
@@ -59,12 +63,13 @@ const Box = (() => {
   // idx 番目の1匹だけを packed に替えた新しい配列を返す。並び順と件数は変えず、元の配列も変えない。範囲外なら何も変えない
   const replaceAt = (rows, idx, packed) => (Number.isInteger(idx) && idx >= 0 && idx < rows.length ? rows.map((r, i) => (i === idx ? packed : r)) : rows.slice());
 
-  // 3の4と同じ基準で出力できない個体(辞書にない値、レベルなし など)か。CSV から読み込んだ個体が当てはまることがある
-  const needsCheck = (packed) => Match.checkRow(unpack(packed)).errors.length > 0;
+  // 3の4と同じ基準で出力できない個体(辞書にない値、レベルなし など)、または分岐進化が未決の印が付いている個体か
+  const needsCheck = (packed) => Match.checkRow(unpack(packed)).errors.length > 0 || packed[11] === 1;
   // 要確認の個体で、オレンジ枠を付ける項目(3の行の data-key)
   const lowKeys = (row) => {
     const keys = [];
     if (!Match.find(row.species)) keys.push('species');
+    if (row.evoBranch) keys.push('evolution');
     if (!Number.isInteger(row.level) || row.level < 1 || row.level > 100) keys.push('level');
     if (!row.nature || !NATURES.includes(row.nature)) keys.push('nature'); // 空も印を付ける
     row.sub.forEach((s, i) => { if (s && !SUBSKILLS.includes(s)) keys.push(`sub${i}`); });
@@ -189,5 +194,5 @@ const Box = (() => {
 
   const csv = (rows) => Csv.build(rows.map(unpack));
 
-  return { MAX, COUNT, NAME_MAX, key, defaultName, cleanName, nameOf, fileName, pack, unpack, load, save, bytes, plan, replaceAt, needsCheck, lowKeys, view, typeOf, noOf, PAGE_SIZE, splitName, toggleSelection, selectAll, pick, removeMany, duplicate, canMove, bulkApply, neighbor, pageOf, removeAt, undoMove, visiblePicked, allPicked, natureEffect, NATURE_FX, loadTab, saveTab, TAB_KEY, clipboardNotice, csv };
+  return { MAX, COUNT, NAME_MAX, key, defaultName, cleanName, nameOf, fileName, singleFileName, pack, unpack, load, save, bytes, plan, replaceAt, needsCheck, lowKeys, view, typeOf, noOf, PAGE_SIZE, splitName, toggleSelection, selectAll, pick, removeMany, duplicate, canMove, bulkApply, neighbor, pageOf, removeAt, undoMove, visiblePicked, allPicked, natureEffect, NATURE_FX, loadTab, saveTab, TAB_KEY, clipboardNotice, csv };
 })();

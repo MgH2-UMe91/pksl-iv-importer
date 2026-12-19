@@ -748,6 +748,18 @@ async function loadTests() {
   eq('トップレベルの名前がファイルをまたいで重複しない', [...top].filter(([, fs]) => fs.length > 1), []);
   eq('成功の知らせに警告の色を付けない', /\.sel-bar \.box-warn\.ok \{ color: var\(--text\)/.test(cssT), true);
   eq('帯の右上に「アプリにする」ボタンがある(最初は隠し、ブラウザのときだけ出す)', /<button id="install-btn"[^>]*hidden[^>]*>[\s\S]*?アプリにする/.test(htmlT) && /g\('install-btn'\)\.hidden = Install\.standalone\(\)/.test(amT), true);
+  eq('⋮メニューの項目名が「アプリにする」になっている', /<button id="install-open"[^>]*>アプリにする<\/button>/.test(htmlT), true);
+  eq('BOXの1匹CSV: ファイル名はニックネーム優先、なければ種族名', [Box.singleFileName(Box.pack(row({ nickname: 'しぐれ', species: 'カメックス' }))), Box.singleFileName(Box.pack(row({ nickname: '', species: 'カメックス' })))], ['しぐれ.csv', 'カメックス.csv']);
+  eq('BOXの1匹CSV: Csv.build と同じ形式になる', Box.csv([Box.pack(row({ nickname: 'たろう', species: 'ピカチュウ', ing: ['とくせんリンゴ', 'とくせんリンゴ', 'とくせんリンゴ'] }))]), Csv.build([row({ nickname: 'たろう', species: 'ピカチュウ', ing: ['とくせんリンゴ', 'とくせんリンゴ', 'とくせんリンゴ'] })]));
+  {
+    const parsed = Import.parse('ポケモン,レベル,せいかく\nフシギダネ,30,ようき\nフシギバナ,50,ようき\nヤドン,20,おだやか\nイーブイ,10,むじゃき\nミュウ,60,まじめ');
+    const res = Import.evolveRows(parsed.rows);
+    eq('CSV取り込み全員進化: 一本道は最終進化、分岐はそのまま、最終進化・無進化はそのまま', parsed.rows.map((r) => r.species), ['フシギバナ', 'フシギバナ', 'ヤドン', 'イーブイ', 'ミュウ']);
+    eq('CSV取り込み全員進化: 進化数と分岐数の集計', res, { evolved: 1, branched: 2 });
+    eq('CSV取り込み全員進化: 分岐だけ印(evoBranch)が付く', parsed.rows.map((r) => !!r.evoBranch), [false, false, true, true, false]);
+    const packedBranch = Box.pack(parsed.rows[2]);
+    eq('分岐の印は pack/unpack で保存され、needsCheck と lowKeys に反映される', [Box.unpack(packedBranch).evoBranch, Box.needsCheck(packedBranch), Box.lowKeys(Box.unpack(packedBranch)).includes('evolution')], [true, true, true]);
+  }
   eq('版: sw.js・index.html・style.css・appmenu.js が同じ番号', new Set(vs).size === 1 && !!vs[0], true);
 }
 
