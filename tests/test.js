@@ -158,6 +158,16 @@ eq('iPad の帯: 左右に余白があれば、内容の帯の幅と左端を返
 eq('iPad の帯: 横いっぱい(スマホ)なら切り出さない', Reader.contentColumn(fakeBand(1170, 2532, 57, 1103)), null);
 eq('iPad の帯: 緑の帯がなければ null', Reader.contentColumn(fakeBand(1423, 2048, 5000, 6000)), null);
 
+// リオル(ホリデー)(2026-12-21 実装予定。上流 59b08da5 の仮の値: 食材は通常のリオルと同じ、スキルは上流が unknown で入れていない)
+eq('リオル(ホリデー): 辞書の値(上流 59b08da5 の仮の値)', POKEMON.find((p) => p.name === 'リオル(ホリデー)'), { no: 447, name: 'リオル(ホリデー)', ing: ['ピュアなオイル', 'ほっこりポテト', 'とくせんエッグ'], amt: [2, 2, 4, 4, 4], type: 'fighting' });
+eq('リオル(ホリデー): 通常のリオルと同じ辞書番号に2つ', POKEMON.filter((p) => p.no === 447).map((p) => p.name), ['リオル', 'リオル(ホリデー)']);
+eq('リオル(ホリデー): 名前の完全一致は通常のリオルと取り違えない', [Match.species('リオル').species, Match.species('リオル(ホリデー)').species, Match.species('リオル (ホリデー)').species], ['リオル', 'リオル(ホリデー)', 'リオル(ホリデー)']);
+eq('リオル(ホリデー): スキルは未定(通常のリオルは決まっている)', [Match.skillInfo('リオル(ホリデー)').state, Match.skillInfo('リオル').state], ['unknown', 'ok']);
+eq('リオル(ホリデー): 色の四角アイコンがある(通常のリオルとは別)', [POKE_ICONS['リオル(ホリデー)'][0].length > POKE_ICONS['リオル'][0].length, POKE_ICONS['リオル(ホリデー)'][1].length], [true, 4]);
+eq('リオル(ホリデー): CSV は「名前 (ホリデー)」で出て、読むと戻る', Import.parse(Csv.build([row({ species: 'リオル(ホリデー)', ing: ['ピュアなオイル', 'ほっこりポテト', 'とくせんエッグ'], level: 10, nature: 'ようき' })])).rows[0].species, 'リオル(ホリデー)');
+eq('リオル(ホリデー): 食材の組み合わせは通常のリオルと同じ数', Match.combos('リオル(ホリデー)').length, Match.combos('リオル').length);
+eq('ユキハミ・モスノウは食材が上流で未定のため辞書に入れていない', ['ユキハミ', 'モスノウ'].map((n) => POKEMON.some((p) => p.name === n)), [false, false]);
+
 // CSV
 eq('ヘッダーと1行', Csv.build([row({ sub: ['おてつだいボーナス', '', '', '', ''], shiny: true })]),
   'ニックネーム,ポケモン,レベル,スキルレベル,食材1,食材2,食材3,メインスキル,せいかく,まっしろミント,Lv10,Lv25,Lv50,Lv70,Lv80,一緒に眠った時間,色違い,お気に入り\n,フシギダネ,60,,あまいミツ,あんみんトマト,ほっこりポテト,食材ゲットS,ようき,0,おてつだいボーナス,,,,,0,1,\n');
@@ -524,7 +534,7 @@ eq('両方に入らないこともある', Box.plan(100, [250, 280]).map((x) => 
 
 // メインスキル名(種族から引く・スクショで読んだ名前との突き合わせ)
 {
-  eq('全251種のスキル名がある', POKEMON.every((p) => MAIN_SKILLS[p.name]), true);
+  eq('スキルが上流で未定(unknown)のリオル(ホリデー)を除く全種にスキル名がある', POKEMON.filter((p) => p.name !== 'リオル(ホリデー)').every((p) => MAIN_SKILLS[p.name]), true);
   eq('種族から引く', [Match.skillInfo('フシギダネ').name, Match.skillInfo('ミミッキュ').name], ['食材ゲットS', 'ばけのかわ (きのみバースト)']);
   eq('姿違いも引ける', [Match.skillInfo('ウパー(パルデア)').state, Match.skillInfo('バケッチャ(こだましゅ)').state], ['ok', 'ok']);
   eq('種族が未選択・辞書にないときは none', [Match.skillInfo('').state, Match.skillInfo('そんなポケモン').state], ['none', 'none']);
@@ -729,6 +739,24 @@ async function loadTests() {
   eq('作成の失敗で止まらない', await outcome(Reader.startWorker(() => Promise.reject(new Error('x')), 'eng', {}, 1000)), '失敗');
   eq('言語データの失敗で止まらない', await outcome(Reader.startWorker((lang, o) => { o.errorHandler('404'); return never; }, 'eng', {}, 1000)), '失敗');
   eq('返事がなくても時間切れで止まらない', await outcome(Reader.startWorker(() => never, 'eng', {}, 10)), '失敗');
+  // 名前: 太い字の短い名前は Otsu の二値化で行ごと捨てられて空になることがある(iPhone で「時雨」が空になった)。空のときだけ Sauvola で読み直し、設定は元に戻す
+  const fakeJpn = (byMethod) => {
+    const w = { method: '0', calls: [], setParameters: async (p) => { if (p.thresholding_method) w.method = p.thresholding_method; }, recognize: async () => { w.calls.push(w.method); return { data: { text: byMethod[w.method] ?? '' } }; } };
+    return w;
+  };
+  {
+    const w = fakeJpn({ 0: '', 2: '時 雨\n' });
+    eq('名前: 空なら Sauvola で読み直す', [await Reader.readName(w, null), w.calls, w.method], [{ text: '時雨', retried: true }, ['0', '2'], '0']);
+  }
+  {
+    const w = fakeJpn({ 0: 'ムウマ', 2: 'ちがう' });
+    eq('名前: 読めたら読み直さない(今の結果を変えない)', [await Reader.readName(w, null), w.calls], [{ text: 'ムウマ', retried: false }, ['0']]);
+  }
+  {
+    const w = fakeJpn({});
+    w.recognize = async () => { if (w.method === '2') throw new Error('x'); return { data: { text: '' } }; };
+    eq('名前: 読み直しで失敗しても二値化の設定を元に戻す', [await outcome(Reader.readName(w, null)), w.method], ['失敗', '0']);
+  }
   // 公開のたびに、4つの版(sw.js・index.html・style.css・appmenu.js)がそろっていること
   const txt = async (u) => (await fetch(u, { cache: 'no-store' })).text();
   const [swT, htmlT, cssT, amT] = [await txt('../sw.js'), await txt('../index.html'), await txt('../css/style.css'), await txt('../js/appmenu.js')];
