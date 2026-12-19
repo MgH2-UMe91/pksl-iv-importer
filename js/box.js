@@ -14,7 +14,6 @@ const Box = (() => {
   const nameOf = (data, n) => data.name || defaultName(n);
   // ファイル名に使えない記号は _ にする
   const fileName = (name) => `${String(name).replace(/[\\/:*?"<>|]/g, '_')}.csv`;
-  const singleFileName = (a) => fileName(a[0] || a[1] || 'pokemon');
 
   // 1 匹を短い配列にして保存する。順番: ニックネーム, 種族, レベル, スキルレベル, 食材×3, 性格, サブ×5, 色違い, ミント, 眠った時間, ミュウの選んだメインスキル(版62から。前の版の保存は10個で、未選択として読む)
   // 分岐進化が未決の印(evoBranch)が付いている個体だけ、12項目目に 1 を付ける(通常の個体は11項目のまま)
@@ -194,5 +193,5 @@ const Box = (() => {
 
   const csv = (rows) => Csv.build(rows.map(unpack));
 
-  return { MAX, COUNT, NAME_MAX, key, defaultName, cleanName, nameOf, fileName, singleFileName, pack, unpack, load, save, bytes, plan, replaceAt, needsCheck, lowKeys, view, typeOf, noOf, PAGE_SIZE, splitName, toggleSelection, selectAll, pick, removeMany, duplicate, canMove, bulkApply, neighbor, pageOf, removeAt, undoMove, visiblePicked, allPicked, natureEffect, NATURE_FX, loadTab, saveTab, TAB_KEY, clipboardNotice, csv };
+  return { MAX, COUNT, NAME_MAX, key, defaultName, cleanName, nameOf, fileName, pack, unpack, load, save, bytes, plan, replaceAt, needsCheck, lowKeys, view, typeOf, noOf, PAGE_SIZE, splitName, toggleSelection, selectAll, pick, removeMany, duplicate, canMove, bulkApply, neighbor, pageOf, removeAt, undoMove, visiblePicked, allPicked, natureEffect, NATURE_FX, loadTab, saveTab, TAB_KEY, clipboardNotice, csv };
 })();

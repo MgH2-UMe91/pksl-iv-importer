@@ -749,7 +749,6 @@ async function loadTests() {
   eq('成功の知らせに警告の色を付けない', /\.sel-bar \.box-warn\.ok \{ color: var\(--text\)/.test(cssT), true);
   eq('帯の右上に「アプリにする」ボタンがある(最初は隠し、ブラウザのときだけ出す)', /<button id="install-btn"[^>]*hidden[^>]*>[\s\S]*?アプリにする/.test(htmlT) && /g\('install-btn'\)\.hidden = Install\.standalone\(\)/.test(amT), true);
   eq('⋮メニューの項目名が「アプリにする」になっている', /<button id="install-open"[^>]*>アプリにする<\/button>/.test(htmlT), true);
-  eq('BOXの1匹CSV: ファイル名はニックネーム優先、なければ種族名', [Box.singleFileName(Box.pack(row({ nickname: 'しぐれ', species: 'カメックス' }))), Box.singleFileName(Box.pack(row({ nickname: '', species: 'カメックス' })))], ['しぐれ.csv', 'カメックス.csv']);
   eq('BOXの1匹CSV: Csv.build と同じ形式になる', Box.csv([Box.pack(row({ nickname: 'たろう', species: 'ピカチュウ', ing: ['とくせんリンゴ', 'とくせんリンゴ', 'とくせんリンゴ'] }))]), Csv.build([row({ nickname: 'たろう', species: 'ピカチュウ', ing: ['とくせんリンゴ', 'とくせんリンゴ', 'とくせんリンゴ'] })]));
   {
     const parsed = Import.parse('ポケモン,レベル,せいかく\nフシギダネ,30,ようき\nフシギバナ,50,ようき\nヤドン,20,おだやか\nイーブイ,10,むじゃき\nミュウ,60,まじめ');

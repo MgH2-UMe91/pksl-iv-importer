@@ -292,7 +292,7 @@ const BoxUi = (() => {
     URL.revokeObjectURL(a.href);
   }
 
-  // メニューの「CSVをコピー」「CSVを保存」: 選んだ1匹だけを js/csv.js の形式で出力する
+  // メニューの「CSVをコピー」: 選んだ1匹だけを js/csv.js の形式でコピーする
   async function copyCell() {
     const i = selected;
     if (i === null) return;
@@ -301,16 +301,6 @@ const BoxUi = (() => {
     if (Box.needsCheck(a)) { toast('確認が必要な項目があるため出力できません。編集で直してからお試しください。'); return; }
     await writeClipboard(Box.csv([a]));
     toast('1匹のCSVをコピーしました。');
-  }
-
-  function saveCell() {
-    const i = selected;
-    if (i === null) return;
-    const a = boxes[active - 1].rows[i];
-    closeMenus();
-    if (Box.needsCheck(a)) { toast('確認が必要な項目があるため出力できません。編集で直してからお試しください。'); return; }
-    downloadCsv(Box.csv([a]), Box.singleFileName(a));
-    toast('1匹のCSVを保存しました。');
   }
 
   // ---------- 個体の編集画面(モーダル) ----------
@@ -330,15 +320,6 @@ const BoxUi = (() => {
     if (Box.needsCheck(packed)) { showSheetStatus('確認が必要な項目があるため出力できません。', true); return; }
     await writeClipboard(Box.csv([packed]));
     showSheetStatus('CSVをコピーしました。');
-  }
-
-  function saveSheetCsv() {
-    if (!sheet) return;
-    persist();
-    const packed = Box.pack(sheet.row);
-    if (Box.needsCheck(packed)) { showSheetStatus('確認が必要な項目があるため出力できません。', true); return; }
-    downloadCsv(Box.csv([packed]), Box.singleFileName(packed));
-    showSheetStatus('CSVを保存しました。');
   }
 
   const NATURE_UP = '▲', NATURE_DOWN = '▼';
@@ -944,7 +925,6 @@ const BoxUi = (() => {
     g('ask-dialog').addEventListener('close', () => document.documentElement.classList.remove('modal-open'));
     g('cell-edit').addEventListener('click', () => { const i = selected; if (i !== null) openSheet(i); });
     g('cell-copy').addEventListener('click', copyCell);
-    g('cell-save').addEventListener('click', saveCell);
     g('cell-delete').addEventListener('click', deleteCell);
     g('cell-move').addEventListener('click', moveCell);
     g('cell-dup').addEventListener('click', duplicateCell);
@@ -985,7 +965,6 @@ const BoxUi = (() => {
       }
     });
     g('sheet-copy').addEventListener('click', copySheetCsv);
-    g('sheet-save').addEventListener('click', saveSheetCsv);
     g('sheet-prev').addEventListener('click', () => moveSheet(-1));
     g('sheet-next').addEventListener('click', () => moveSheet(1));
     g('sheet-close').addEventListener('click', closeSheet);
