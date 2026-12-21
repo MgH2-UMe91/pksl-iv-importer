@@ -135,7 +135,7 @@ eq('名前の読み取り: ふつうのガーディ・ウインディはその�
 eq('名前の読み取り: ヒスイの表記は(ヒスイ)の個体になる', ['ガーディ(ヒスイ)', 'ガーディ (ヒスイ)', 'ウインディ(ヒスイ)'].map((n) => Match.species(n).species), ['ガーディ(ヒスイ)', 'ガーディ(ヒスイ)', 'ウインディ(ヒスイ)']);
 eq('スキル名の読み取り: おてつだいカバーSと、似たおてつだいサポートSを取り違えない', ['おてつだいカバーS', 'おてつだいカバ-S', 'おてつだいサポートS'].map((s) => Match.skillOf(s)), [Match.skillOf('おてつだいカバーS'), Match.skillOf('おてつだいカバーS'), Match.skillOf('おてつだいサポートS')]);
 eq('おてつだいカバーSは辞書のスキルとして読める', Match.skillOf('おてつだいカバーS') !== '' && Match.skillOf('おてつだいカバーS') !== Match.skillOf('おてつだいサポートS'), true);
-eq('スキルの絞り込み: おてつだいカバーSならヒスイの2匹だけ', Match.candidates('おてつだいカバーS', null).sort(), ['ウインディ(ヒスイ)', 'ガーディ(ヒスイ)']);
+eq('スキルの絞り込み: おてつだいカバーSならヒスイの2匹とリオル(ホリデー)だけ', Match.candidates('おてつだいカバーS', null).sort(), ['ウインディ(ヒスイ)', 'ガーディ(ヒスイ)', 'リオル(ホリデー)']);
 eq('スキルの絞り込み: おてつだいサポートSにヒスイは入らない', Match.candidates('おてつだいサポートS', null).filter((n) => n.includes('ヒスイ')), []);
 eq('スキルの照合: ヒスイにカバー・ふつうにサポートは合う、取り違えは食い違い', [Match.skillInfo('ガーディ(ヒスイ)', 'おてつだいカバーS').state, Match.skillInfo('ガーディ', 'おてつだいサポートS').state, Match.skillInfo('ガーディ', 'おてつだいカバーS').state, Match.skillInfo('ガーディ(ヒスイ)', 'おてつだいサポートS').state], ['ok', 'ok', 'mismatch', 'mismatch']);
 eq('色の四角アイコンがある(上流のヒスイのデータ)', ['ガーディ(ヒスイ)', 'ウインディ(ヒスイ)'].map((n) => POKE_ICONS[n][0]), [['#cf7557', '#eeecea', '#626258'], ['#888982', '#cf7557', '#555559']]);
@@ -158,15 +158,24 @@ eq('iPad の帯: 左右に余白があれば、内容の帯の幅と左端を返
 eq('iPad の帯: 横いっぱい(スマホ)なら切り出さない', Reader.contentColumn(fakeBand(1170, 2532, 57, 1103)), null);
 eq('iPad の帯: 緑の帯がなければ null', Reader.contentColumn(fakeBand(1423, 2048, 5000, 6000)), null);
 
-// リオル(ホリデー)(2026-12-21 実装予定。上流 59b08da5 の仮の値: 食材は通常のリオルと同じ、スキルは上流が unknown で入れていない)
-eq('リオル(ホリデー): 辞書の値(上流 59b08da5 の仮の値)', POKEMON.find((p) => p.name === 'リオル(ホリデー)'), { no: 447, name: 'リオル(ホリデー)', ing: ['ピュアなオイル', 'ほっこりポテト', 'とくせんエッグ'], amt: [2, 2, 4, 4, 4], type: 'fighting' });
+// リオル(ホリデー)・ユキハミ・モスノウ(2026-12-21、上流 b5ef00fd の値)。リオル(ホリデー)は食材1がナッツ(通常のリオルはオイル)、スキルは通常のリオルと違う
+eq('リオル(ホリデー): 辞書の値(上流 b5ef00fd)', POKEMON.find((p) => p.name === 'リオル(ホリデー)'), { no: 447, name: 'リオル(ホリデー)', ing: ['ひとくちナッツ', 'ほっこりポテト', 'とくせんエッグ'], amt: [2, 2, 4, 3, 4], type: 'fighting' });
 eq('リオル(ホリデー): 通常のリオルと同じ辞書番号に2つ', POKEMON.filter((p) => p.no === 447).map((p) => p.name), ['リオル', 'リオル(ホリデー)']);
+eq('リオル(ホリデー): 通常のリオルは食材1がオイルのまま', POKEMON.find((p) => p.name === 'リオル').ing[0], 'ピュアなオイル');
 eq('リオル(ホリデー): 名前の完全一致は通常のリオルと取り違えない', [Match.species('リオル').species, Match.species('リオル(ホリデー)').species, Match.species('リオル (ホリデー)').species], ['リオル', 'リオル(ホリデー)', 'リオル(ホリデー)']);
-eq('リオル(ホリデー): スキルは未定(通常のリオルは決まっている)', [Match.skillInfo('リオル(ホリデー)').state, Match.skillInfo('リオル').state], ['unknown', 'ok']);
+eq('リオル(ホリデー): メインスキルは通常のリオルと違う(おてつだいカバーS と ゆめのかけらゲットS)', [Match.skillInfo('リオル(ホリデー)').name, Match.skillInfo('リオル').name], ['おてつだいカバーS', 'ゆめのかけらゲットS']);
+eq('リオル(ホリデー): 読んだスキルで姿を見分けられる(おてつだいカバーS は通常のリオルと合わない)', [Match.skillInfo('リオル', 'おてつだいカバーS').state, Match.skillInfo('リオル(ホリデー)', 'おてつだいカバーS').state], ['mismatch', 'ok']);
+eq('リオル(ホリデー): スキルから候補が決まる', Match.candidates('おてつだいカバーS', { amount: [null, null], s21: null, s31: null, s32: null }).filter((n) => n.startsWith('リオル')), ['リオル(ホリデー)']);
 eq('リオル(ホリデー): 色の四角アイコンがある(通常のリオルとは別)', [POKE_ICONS['リオル(ホリデー)'][0].length > POKE_ICONS['リオル'][0].length, POKE_ICONS['リオル(ホリデー)'][1].length], [true, 4]);
-eq('リオル(ホリデー): CSV は「名前 (ホリデー)」で出て、読むと戻る', Import.parse(Csv.build([row({ species: 'リオル(ホリデー)', ing: ['ピュアなオイル', 'ほっこりポテト', 'とくせんエッグ'], level: 10, nature: 'ようき' })])).rows[0].species, 'リオル(ホリデー)');
-eq('リオル(ホリデー): 食材の組み合わせは通常のリオルと同じ数', Match.combos('リオル(ホリデー)').length, Match.combos('リオル').length);
-eq('ユキハミ・モスノウは食材が上流で未定のため辞書に入れていない', ['ユキハミ', 'モスノウ'].map((n) => POKEMON.some((p) => p.name === n)), [false, false]);
+eq('リオル(ホリデー): CSV は「名前 (ホリデー)」で出て、読むと戻る', Import.parse(Csv.build([row({ species: 'リオル(ホリデー)', ing: ['ひとくちナッツ', 'ほっこりポテト', 'とくせんエッグ'], level: 10, nature: 'ようき' })])).rows[0].species, 'リオル(ホリデー)');
+eq('リオル(ホリデー): CSV に「リオル (ホリデー)」とおてつだいカバーSが出る', Csv.build([row({ species: 'リオル(ホリデー)', ing: ['ひとくちナッツ', 'ほっこりポテト', 'とくせんエッグ'], level: 10, nature: 'ようき' })]).includes('リオル (ホリデー),10,') && Csv.build([row({ species: 'リオル(ホリデー)', ing: ['ひとくちナッツ', 'ほっこりポテト', 'とくせんエッグ'], level: 10, nature: 'ようき' })]).includes('おてつだいカバーS'), true);
+eq('ユキハミ・モスノウ: 辞書の値(上流 b5ef00fd)', ['ユキハミ', 'モスノウ'].map((n) => POKEMON.find((p) => p.name === n)), [872, 873].map((no) => ({ no, name: no === 872 ? 'ユキハミ' : 'モスノウ', ing: ['めざましコーヒー', 'ひとくちナッツ', 'あまいミツ'], amt: [2, 3, 4, 5, 5], type: 'ice' })));
+eq('ユキハミ・モスノウ: メインスキルはげんきオールS', [Match.skillInfo('ユキハミ').name, Match.skillInfo('モスノウ').name], ['げんきオールS', 'げんきオールS']);
+eq('ユキハミ・モスノウ: 進化は ユキハミ → モスノウ', [Match.line('ユキハミ'), Match.line('モスノウ')], [['ユキハミ', 'モスノウ'], ['ユキハミ', 'モスノウ']]);
+eq('ユキハミ・モスノウ: 色の四角アイコンがある', [POKE_ICONS['ユキハミ'][0].length, POKE_ICONS['モスノウ'][0].length], [2, 2]);
+eq('ユキハミ・モスノウ: 食材の組み合わせが作れる', [Match.combos('ユキハミ').length, Match.combos('モスノウ').length], [6, 6]);
+eq('ユキハミ・モスノウ: CSV は名前のまま出て、読むと戻る', [Import.parse(Csv.build([row({ species: 'ユキハミ', ing: ['めざましコーヒー', 'ひとくちナッツ', 'あまいミツ'], level: 10, nature: 'ようき' }), row({ species: 'モスノウ', ing: ['めざましコーヒー', 'ひとくちナッツ', 'あまいミツ'], level: 10, nature: 'ようき' })])).rows.map((r) => r.species)], [['ユキハミ', 'モスノウ']]);
+eq('ユキハミ・モスノウ: 確認が必要にならない', Match.checkRow(row({ species: 'モスノウ', ing: ['めざましコーヒー', 'ひとくちナッツ', 'あまいミツ'], level: 10, nature: 'ようき' })), { errors: [], warnings: [] });
 
 // CSV
 eq('ヘッダーと1行', Csv.build([row({ sub: ['おてつだいボーナス', '', '', '', ''], shiny: true })]),
@@ -534,7 +543,7 @@ eq('両方に入らないこともある', Box.plan(100, [250, 280]).map((x) => 
 
 // メインスキル名(種族から引く・スクショで読んだ名前との突き合わせ)
 {
-  eq('スキルが上流で未定(unknown)のリオル(ホリデー)を除く全種にスキル名がある', POKEMON.filter((p) => p.name !== 'リオル(ホリデー)').every((p) => MAIN_SKILLS[p.name]), true);
+  eq('全258種のスキル名がある', POKEMON.every((p) => MAIN_SKILLS[p.name]), true);
   eq('種族から引く', [Match.skillInfo('フシギダネ').name, Match.skillInfo('ミミッキュ').name], ['食材ゲットS', 'ばけのかわ (きのみバースト)']);
   eq('姿違いも引ける', [Match.skillInfo('ウパー(パルデア)').state, Match.skillInfo('バケッチャ(こだましゅ)').state], ['ok', 'ok']);
   eq('種族が未選択・辞書にないときは none', [Match.skillInfo('').state, Match.skillInfo('そんなポケモン').state], ['none', 'none']);
