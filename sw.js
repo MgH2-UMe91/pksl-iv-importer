@@ -12,7 +12,7 @@ const NET_WAIT_MS = 4000;
 const APP_FILES = [
   'index.html', 'manifest.webmanifest',
   'css/style.css',
-  'js/match.js', 'js/csv.js', 'js/reader.js', 'js/theme.js', 'js/appmenu.js', 'js/install.js', 'js/import.js', 'js/box.js', 'js/boxui.js', 'js/app.js',
+  'js/match.js', 'js/csv.js', 'js/reader.js', 'js/theme.js', 'js/appmenu.js', 'js/install.js', 'js/import.js', 'js/picstore.js', 'js/box.js', 'js/boxui.js', 'js/app.js',
   'data/pokemon.js', 'data/dict.js', 'data/icons.js', 'data/pokeicons.js', 'data/skills.js', 'data/ingcolor.js', 'data/berryfeat.js', 'data/evolution.js', 'THIRD-PARTY-LICENSES.txt',
   'icons/icon.svg', 'icons/icon-32.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

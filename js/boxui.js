@@ -84,6 +84,23 @@ const BoxUi = (() => {
     boxes[n - 1] = Box.load(n);
     savedSig = sig();
     g('box-save-result').textContent = `${nameOf(n)}に${count}匹追加しました。`;
+    if (typeof PicStore !== 'undefined') {
+      const entries = [];
+      for (const row of state.rows) {
+        if (row.pokeCrop && row.shown && Match.find(row.shown)) {
+          entries.push([`poke:${row.shown}:${row.shiny ? 1 : 0}`, row.pokeCrop]);
+        }
+        if (Match.find(row.species) && !row.low.has('ing')) {
+          for (let i = 0; i < 3; i++) {
+            const gName = row.ing[i], crop = row.ingCrops?.[i];
+            if (!crop || !gName || !INGREDIENTS.includes(gName)) continue;
+            if (row.species !== row.shown && row.origIng?.[i] !== gName) continue;
+            entries.push([`ing:${gName}`, crop]);
+          }
+        }
+      }
+      if (entries.length) PicStore.putMany(entries).then(() => { if (PicStore.mode() === 'crop') refreshPics(); });
+    }
     renderAll();
     renderSave(true);
   }
@@ -114,8 +131,10 @@ const BoxUi = (() => {
   function cellHtml({ a, i, flag }) {
     const isSel = !selectMode && selected === i;
     const cls = `cell${flag ? ' flag' : ''}${isSel ? ' sel' : ''}${selectMode && picked.has(i) ? ' chk' : ''}`;
-    // 上から: Lv / 色の四角アイコン / ニックネーム(なければ種族名)
-    return `<button type="button" class="${cls}" data-i="${i}" aria-label="${esc(label(a))}、Lv${a[2] ?? '?'}${a[7] === 1 ? '、色違い' : ''}"><span class="c-hd"><i>Lv.</i>${a[2] ?? '?'}</span><span class="c-ic">${iconSvg(a[1], a[7] === 1)}</span><span class="c-nm">${esc(a[0] || a[1] || '(未設定)')}</span><span class="c-k" aria-hidden="true">⋮</span></button>`;
+    const src = typeof PicStore !== 'undefined' ? PicStore.pokeSrc(a[1], a[7] === 1) : null;
+    const pic = src ? `<img class="c-img" src="${src}" alt="" width="32" height="32" loading="lazy" decoding="async">` : iconSvg(a[1], a[7] === 1);
+    // 上から: Lv / 色の四角アイコン(またはスクショ絵) / ニックネーム(なければ種族名)
+    return `<button type="button" class="${cls}" data-i="${i}" aria-label="${esc(label(a))}、Lv${a[2] ?? '?'}${a[7] === 1 ? '、色違い' : ''}"><span class="c-hd"><i>Lv.</i>${a[2] ?? '?'}</span><span class="c-ic">${pic}</span><span class="c-nm">${esc(a[0] || a[1] || '(未設定)')}</span><span class="c-k" aria-hidden="true">⋮</span></button>`;
   }
 
   function renderGrid() {
@@ -375,7 +394,7 @@ const BoxUi = (() => {
   function loadSheetRow(idx) {
     if (sheet && sheet.row) extraRows.delete(sheet.row.id);
     const p = Box.unpack(boxes[active - 1].rows[idx]);
-    const row = Object.assign(newRow(), p, { manualLevel: Number.isFinite(p.level) ? p.level : null, readSkill: p.skillLevel });
+    const row = Object.assign(newRow(), p, { shown: p.species, manualLevel: Number.isFinite(p.level) ? p.level : null, readSkill: p.skillLevel });
     row.low = new Set(Box.lowKeys(row)); // 辞書にない値などの項目をオレンジ枠にする
     extraRows.set(row.id, row);
     sheet.idx = idx;
@@ -808,10 +827,35 @@ const BoxUi = (() => {
     const names = { type: 'タイプ', ing: '食材', sub: 'サブスキル', nick: 'ニックネーム' };
     for (const t of g('filter-tabs').children) t.textContent = counts[t.dataset.ft] ? `${names[t.dataset.ft]}(${counts[t.dataset.ft]})` : names[t.dataset.ft];
   }
+  function renderFilterIngs() {
+    g('filter-ings').innerHTML = INGREDIENTS.map((n) => `<button type="button" class="chip ing" data-ing="${esc(n)}" aria-pressed="${String(ingSel === n)}"><span class="ico xs">${typeof PicStore !== 'undefined' ? PicStore.ingHtml(n) : (INGREDIENT_ICONS[n] ?? '')}</span>${esc(n)}</button>`).join('');
+  }
+  function refreshPics() {
+    renderFilterIngs();
+    if (enabled() && !g('pane-box').hidden) renderGrid();
+    if (sheet && sheet.row) {
+      const ingWrap = sheetEl().querySelector('.sheet-ing');
+      if (ingWrap) ingWrap.innerHTML = ingredientField(sheet.row, Match.ingredientsOf(sheet.row.species) ?? INGREDIENTS);
+    }
+  }
+  function confirmClearPics() {
+    ask('覚えたポケモンと食材の絵をすべて消しますか？<b class="box-danger">この操作は取り消せません。</b>', [
+      { label: '消す', cls: 'danger', fn: () => {
+        if (typeof PicStore !== 'undefined') {
+          PicStore.clear().then(() => {
+            refreshPics();
+            document.dispatchEvent(new CustomEvent('picmode-change'));
+            toast('覚えた絵を消しました。');
+          });
+        }
+      } },
+      { label: 'やめる' },
+    ]);
+  }
   // タイプ・サブスキル(白・青・金の順)の選択肢を作る
   function buildChips() {
     g('filter-types').innerHTML = POKEMON_TYPES.map(([k, label]) => `<button type="button" class="chip" data-type="${k}" aria-pressed="false">${esc(label)}</button>`).join('');
-    g('filter-ings').innerHTML = INGREDIENTS.map((n) => `<button type="button" class="chip ing" data-ing="${esc(n)}" aria-pressed="false"><span class="ico xs">${INGREDIENT_ICONS[n] ?? ''}</span>${esc(n)}</button>`).join('');
+    renderFilterIngs();
     g('filter-sorts').innerHTML = SORTS.map(([k, label]) => `<button type="button" class="chip" data-sort="${k}" aria-pressed="false">${esc(label)}</button>`).join('');
     g('sort-menu').innerHTML = SORTS.map(([k, label]) => `<button type="button" role="menuitem" data-sort="${k}">${esc(label)}</button>`).join('');
     g('filter-subs').innerHTML = ['white', 'blue', 'gold'].flatMap((color) => SUBSKILL_COLORS[color].map((name) => `<button type="button" class="chip ${color}" data-sub="${esc(name)}" aria-pressed="false">${esc(name)}</button>`)).join('');
@@ -1007,5 +1051,5 @@ const BoxUi = (() => {
     renderSave(okNow());
   }
 
-  return { init, renderSave, renderAll, afterEdit, sheetHtml, setTab, _state: () => ({ boxes, active, savedSig, sheet, selected, selectMode, picked }) };
+  return { init, renderSave, renderAll, afterEdit, sheetHtml, setTab, refreshPics, confirmClearPics, _state: () => ({ boxes, active, savedSig, sheet, selected, selectMode, picked }) };
 })();

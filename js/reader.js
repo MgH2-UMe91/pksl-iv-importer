@@ -258,11 +258,41 @@ const Reader = (() => {
     return ranked.length && ranked[0][1] >= 2 && (ranked.length === 1 || ranked[0][1] > ranked[1][1]) ? ranked[0][0] : null;
   }
 
-  function iconOf(P, card) {
+  function iconOf(P, card, size = 120) {
     const { W } = P, h = card.b - card.a;
     const c = document.createElement('canvas');
-    c.width = c.height = 120;
-    c.getContext('2d').drawImage(P.c, W * 0.055, card.a + h * 0.08, W * 0.14, W * 0.14, 0, 0, 120, 120);
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(P.c, W * 0.055, card.a + h * 0.08, W * 0.14, W * 0.14, 0, 0, size, size);
+    return c.toDataURL('image/png');
+  }
+
+  // 食材の枠を切り抜けるか判定する。
+  // 鍵がかかって薄く表示されている枠(Lv不足・Lv不明)・名札に隠れた枠・画面の端で切れている枠は覚えない
+  function canCropIng(W, H, cardB, cx, cy, idx, level) {
+    if (idx === 1 && !(level >= 30)) return false;
+    if (idx === 2 && !(level >= 60)) return false;
+    const r = W * 0.056;
+    if (cx - r < 0 || cx + r > W || cy - r < 0 || cy + r > H) return false;
+    // 名札は画面の左半分(おおよそ 0.57W まで)にかかる。1枠目など名札と重なる位置で、上端が名札の下端より上なら隠れている
+    if (cx - r < W * 0.57 && cy - r < cardB) return false;
+    return true;
+  }
+
+  // 食材の円を 96x96 で切り抜く。右下の「x2」などの個数札の領域は、円の地のクリーム色で塗って消す
+  function ingCropOf(P, cx, cy) {
+    const W = P.W, half = W * 0.052, S = 96;
+    const c = document.createElement('canvas');
+    c.width = c.height = S;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(P.c, cx - half, cy - half, 2 * half, 2 * half, 0, 0, S, S);
+    const bg = P.px(cx - W * 0.04, cy + W * 0.01);
+    ctx.fillStyle = `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`;
+    ctx.beginPath();
+    ctx.ellipse(S * 0.84, S * 0.90, S * 0.28, S * 0.17, 0, 0, Math.PI * 2);
+    ctx.fill();
     return c.toDataURL('image/png');
   }
 
@@ -413,7 +443,7 @@ const Reader = (() => {
     const { W } = P;
     const { digits, jpn } = await getWorkers();
     const { card, skill, status, frameBottom } = loc;
-    const res = { sub: [], subColor: [], clues: {}, warnings: [], icon: iconOf(P, card) };
+    const res = { sub: [], subColor: [], clues: {}, warnings: [], icon: iconOf(P, card), pokeCrop: iconOf(P, card, 96), ingCrops: [null, null, null] };
 
     // 名前: 名札の下段で、緑の「Lv.xx」より右
     const h = card.b - card.a;
@@ -482,6 +512,8 @@ const Reader = (() => {
       // きのみの絵の色(確かなときだけ、タイプで絞るのに使う)
       berry: berryFeature(P, iy),
     };
+    const ingCy = iy + W * 0.003;
+    res.ingCrops = icon.map((cx, i) => (canCropIng(W, P.H, card.b, cx, ingCy, i, res.level) ? ingCropOf(P, cx, ingCy) : null));
     return res;
   }
 
@@ -506,5 +538,5 @@ const Reader = (() => {
     } finally { URL.revokeObjectURL(url); }
   }
 
-  return { read, readName, readSkillNameOnly, contentColumn, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, isPrepared: () => prepared };
+  return { read, readName, readSkillNameOnly, contentColumn, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, canCropIng, ingCropOf, isPrepared: () => prepared };
 })();

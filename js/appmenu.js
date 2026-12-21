@@ -13,6 +13,13 @@ const AppMenu = (() => {
     }
   }
 
+  function renderPicMode() {
+    const now = typeof PicStore !== 'undefined' ? PicStore.mode() : 'icon';
+    const bi = g('pic-icon'), bc = g('pic-crop');
+    if (bi) bi.setAttribute('aria-pressed', String(now === 'icon'));
+    if (bc) bc.setAttribute('aria-pressed', String(now === 'crop'));
+  }
+
   function close() {
     g('app-menu').hidden = true;
     g('app-menu-btn').setAttribute('aria-expanded', 'false');
@@ -59,6 +66,7 @@ const AppMenu = (() => {
 
   function init() {
     renderTheme();
+    renderPicMode();
     g('app-menu-btn').addEventListener('click', (ev) => {
       ev.stopPropagation();
       const open = g('app-menu').hidden;
@@ -68,6 +76,20 @@ const AppMenu = (() => {
     for (const mode of Theme.MODES) {
       g(`theme-${mode}`).addEventListener('click', () => { Theme.set(mode); renderTheme(); });
     }
+    for (const m of ['icon', 'crop']) {
+      const b = g(`pic-${m}`);
+      if (b) b.addEventListener('click', () => {
+        if (typeof PicStore === 'undefined') return;
+        PicStore.setMode(m);
+        renderPicMode();
+        document.dispatchEvent(new CustomEvent('picmode-change'));
+      });
+    }
+    const clearBtn = g('pic-clear');
+    if (clearBtn) clearBtn.addEventListener('click', () => {
+      close();
+      if (typeof BoxUi !== 'undefined' && BoxUi.confirmClearPics) BoxUi.confirmClearPics();
+    });
     // ホーム画面のアプリで開いているときは出さない。「もう表示しない」を押した人も、ここからは使える
     g('install-open').hidden = Install.standalone();
     const addApp = () => {

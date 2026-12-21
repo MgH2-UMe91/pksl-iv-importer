@@ -158,6 +158,53 @@ const Import = (() => {
     return result;
   }
 
+  // メインスキルの最大レベル(pokesleep-adfree の src/util/MainSkill.ts getMaxSkillLevel に合わせる: 6・7・8 の3通り)
+  const MAX_SKILL_8 = new Set([
+    'ゆめのかけらゲットS', 'ゆめのかけらゲットS (ランダム)', 'はどうだん (ゆめのかけらゲットS)', 'オールマイティー',
+  ]);
+  const MAX_SKILL_7 = new Set([
+    '食材ゲットS', 'プラス (食材ゲットS)', 'プレゼント (食材ゲットS)',
+    'エナジーチャージM', 'ナイトメア (エナジーチャージM)',
+    'エナジーチャージS', 'エナジーチャージS (ランダム)', 'たくわえる (エナジーチャージS)',
+    'おてつだいサポートS', '料理パワーアップS', 'マイナス (料理パワーアップS)',
+    'ゆびをふる', 'へんしん (スキルコピー)', 'ものまね (スキルコピー)',
+    '食材セレクトS', 'きょううん (食材セレクトS)', 'かいりきバサミ (食材セレクトS)',
+    '料理アシストS', 'ビルドアップ (料理アシストS)',
+    '料理アドバンスS', 'マジカルフレイム (料理アドバンスS)',
+    'おてつだいカバーS',
+  ]);
+
+  function maxSkillLevel(species) {
+    const skill = typeof MAIN_SKILLS !== 'undefined' ? MAIN_SKILLS[species] : '';
+    if (!skill) return 6;
+    if (MAX_SKILL_8.has(skill)) return 8;
+    if (MAX_SKILL_7.has(skill)) return 7;
+    return 6;
+  }
+
+  // from から to までの進化の段数(進化先でなければ 0)
+  function evolveSteps(from, to) {
+    if (!from || !to || from === to || typeof EVOLVES_TO === 'undefined') return 0;
+    const queue = [[from, 0]];
+    const seen = new Set([from]);
+    while (queue.length) {
+      const [cur, d] = queue.shift();
+      for (const next of EVOLVES_TO[cur] ?? []) {
+        if (next === to) return d + 1;
+        if (!seen.has(next)) { seen.add(next); queue.push([next, d + 1]); }
+      }
+    }
+    return 0;
+  }
+
+  function evolvedSkill(from, to, baseSkill) {
+    if (baseSkill === '' || baseSkill === null || baseSkill === undefined) return '';
+    if (!Number.isInteger(baseSkill) || baseSkill < 1) return baseSkill;
+    const steps = evolveSteps(from, to);
+    if (steps <= 0) return baseSkill;
+    return Math.min(maxSkillLevel(to), baseSkill + steps);
+  }
+
   // 取り込んだ個体をそれぞれ最終進化にする(系統は data/evolution.js)。
   // 進化先が1つに決まれば最終進化形に変え、2つ以上ある種族は勝手に決めずそのままにして印(evoBranch)を付ける
   function evolveRow(row) {
@@ -169,7 +216,11 @@ const Import = (() => {
     }
     const target = finals[0];
     if (!target || target === row.species) return 'same';
+    const from = row.species;
     row.species = target;
+    if (Number.isInteger(row.skillLevel) && row.skillLevel >= 1) {
+      row.skillLevel = evolvedSkill(from, target, row.skillLevel);
+    }
     const p = Match.find(target);
     if (p) {
       const own = p.myth ?? p.ing;
@@ -197,5 +248,5 @@ const Import = (() => {
     try { return new TextDecoder('shift_jis').decode(buffer); } catch (e) { return new TextDecoder('utf-8').decode(buffer); }
   }
 
-  return { parse, decode, table, ingKey, evolveRow, evolveRows };
+  return { parse, decode, table, ingKey, evolveSteps, maxSkillLevel, evolvedSkill, evolveRow, evolveRows };
 })();

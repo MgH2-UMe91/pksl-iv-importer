@@ -5,7 +5,7 @@ const LEVELS = [30, 50, 60, 70, 80];
 const SKILL_LEVELS = [1, 2, 3, 4, 5, 6, 7, 8];
 const $ = (id) => document.getElementById(id);
 
-const state = { rows: [], bulkLevel: null, bulkSkill: null, bulkSeed: false, bulkRibbon: null, bulkSpecies: '', nextId: 1 }; // bulkLevel と bulkSkill が null なら読み取った値を使う
+const state = { rows: [], bulkLevel: null, bulkSkill: null, bulkSeed: false, bulkEvolve: false, bulkRibbon: null, bulkSpecies: '', nextId: 1 }; // bulkLevel と bulkSkill が null なら読み取った値を使う
 
 // 3の一覧に入っていない行(BOX の編集欄で開いている1匹)。rowOf で見つけられるようにここに登録する
 const extraRows = new Map();
@@ -14,8 +14,9 @@ const rowEl = (row) => document.querySelector(`.row[data-id="${row.id}"]`);
 function newRow(image = null) {
   return {
     id: state.nextId++, image,
-    nickname: '', species: '', level: NaN, readLevel: null, manualLevel: null, skillLevel: '', readSkill: '',
-    ing: ['', '', ''], nature: '', sub: ['', '', '', '', ''], shiny: false, mint: false, ribbon: 0, seed: false, base: null, picked: false,
+    nickname: '', species: '', level: NaN, readLevel: null, manualLevel: null, skillLevel: '', readSkill: '', manualSkill: null,
+    ing: ['', '', ''], origIng: ['', '', ''], ingCrops: [null, null, null], pokeCrop: null,
+    nature: '', sub: ['', '', '', '', ''], shiny: false, mint: false, ribbon: 0, seed: false, base: null, picked: false,
     versatile: '',    // ミュウの選んだメインスキル(Match.VERSATILE の12種)。スクショからは読めないので手で選ぶ。'' は未選択
     low: new Set(), candidates: [], clues: null, icon: '', notes: [],
     skillRead: '',    // スクショから読んだメインスキル名(種族から引いた名前との食い違いを調べる)
@@ -43,13 +44,17 @@ function applyReading(row, read) {
   if (read.level === null) row.low.add('level'); // 読めない、または範囲外のときは空欄にして印を付ける
   row.skillRead = read.skillName ?? '';
   row.skillLevel = row.readSkill = read.skillLevel ?? '';
+  row.manualSkill = null;
   if (read.skillLevel === null) row.low.add('skillLevel'); // 読めないときは黄色にして確認を促す
   row.clues = read.clues;
   row.icon = read.icon;
+  row.pokeCrop = read.pokeCrop ?? null;
+  row.ingCrops = read.ingCrops ?? [null, null, null];
   row.notes = [...read.warnings];
   pickForm(row, sp.confidence === 'high');
   guessSpecies(row, read);
   applyIngredients(row);
+  row.origIng = [...row.ing];
 }
 
 // 名前が同じで姿だけ違う種族(ガーディ / ガーディ(ヒスイ) など)は、名前だけでは決まらない。
@@ -104,7 +109,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 function comboHtml(ing, amt) {
   return ing.map((g, i) => (g
-    ? `<span class="slot"><span class="pic"><span class="ico">${INGREDIENT_ICONS[g]}</span><b>×${amt?.[i] ?? '?'}</b></span><small>${esc(g)}</small></span>`
+    ? `<span class="slot"><span class="pic"><span class="ico">${typeof PicStore !== 'undefined' ? PicStore.ingHtml(g) : INGREDIENT_ICONS[g]}</span><b>×${amt?.[i] ?? '?'}</b></span><small>${esc(g)}</small></span>`
     : '<span class="slot"><span class="pic">−</span><small>未選択</small></span>')).join('');
 }
 
@@ -132,6 +137,7 @@ function showCombos(button, row) {
     li.innerHTML = comboHtml(c.ing, c.amt);
     li.addEventListener('click', () => {
       row.ing = c.ing;
+      row.origIng = [...c.ing];
       row.low.delete('ing');
       closeChoices();
       renderRow(row);
@@ -212,7 +218,8 @@ function rowHtml(row, box = false) {
 function addRow(row) {
   Install.dismiss();
   row.level = levelOf(row);
-  if (state.bulkSkill !== null) row.skillLevel = state.bulkSkill;
+  row.skillLevel = skillLevelOf(row);
+  if (state.bulkEvolve) applyBulkEvolve(row, true);
   if (state.bulkSeed) Match.setSeed(row, true);
   if (state.bulkRibbon !== null) row.ribbon = state.bulkRibbon;
   state.rows.push(row);
@@ -378,29 +385,69 @@ function setRibbonAll(hours) {
   refresh();
 }
 
+function skillLevelOf(row) {
+  if (!extraRows.has(row.id) && state.bulkSkill !== null) return state.bulkSkill;
+  if (row.manualSkill !== null) return row.manualSkill;
+  const from = Match.find(row.shown) ? row.shown : row.species;
+  return Import.evolvedSkill(from, row.species, row.readSkill);
+}
+
 function setSkillLevel(level) {
   state.bulkSkill = level;
   for (const row of state.rows) {
-    row.skillLevel = level ?? row.readSkill;
+    row.skillLevel = skillLevelOf(row);
     $('rows').querySelector(`[data-id="${row.id}"] [data-edit="skillLevel"]`).value = row.skillLevel;
   }
   $('skill-level-all').value = level === null ? '' : String(level);
   refresh();
 }
 
+function applyBulkEvolve(row, on) {
+  const from = Match.find(row.shown) ? row.shown : row.species;
+  if (!on) {
+    row.pending = false;
+    row.evoBranch = false;
+    row.low.delete('evolution');
+    if (Match.find(row.shown)) evolveTo(row, row.shown, false);
+    else row.skillLevel = skillLevelOf(row);
+    return;
+  }
+  if (!from || !Match.find(from)) return;
+  const finals = Match.finals(from);
+  if (finals.length === 1) {
+    evolveTo(row, finals[0], false);
+  } else {
+    row.species = from;
+    row.pending = false;
+    row.evoBranch = true;
+    row.low.add('evolution');
+    row.skillLevel = skillLevelOf(row);
+  }
+}
+
+function setEvolveAll(on) {
+  state.bulkEvolve = on;
+  for (const row of state.rows) {
+    applyBulkEvolve(row, on);
+    $('rows').querySelector(`[data-id="${row.id}"]`).innerHTML = rowHtml(row);
+  }
+  refresh();
+}
+
 // 進化の系統から選ぶ。食材の名前は引き継ぎ、新しい種族に合わないものだけ空にする
-function evolveTo(row, name) {
+function evolveTo(row, name, doRender = true) {
   row.species = name;
   row.pending = false;
   row.evoBranch = false;
   row.low.delete('evolution');
+  row.skillLevel = skillLevelOf(row);
   const p = Match.find(name);
   const own = p.myth ?? p.ing;
   row.ing = row.ing.map((g) => (own.includes(g) ? g : ''));
   if (!p.myth) row.ing[0] = p.ing[0];
   else row.ing = Match.fillMyth(name, row.ing);
   if (row.ing[1] && row.ing[1] === p.ing[2]) row.ing[1] = '';
-  renderRow(row);
+  if (doRender) renderRow(row);
 }
 
 // 「進化する」。分岐がなければ最終進化形へ、あれば進化先を選ぶまで出力を止める。外すとスクショの種族に戻る
@@ -409,7 +456,7 @@ function setEvolve(row, on) {
   if (!on) { row.pending = false; evolveTo(row, from); return; }
   const finals = Match.finals(from);
   if (finals.length === 1) evolveTo(row, finals[0]);
-  else { row.pending = true; row.species = from; renderRow(row); }
+  else { row.pending = true; row.species = from; row.skillLevel = skillLevelOf(row); renderRow(row); }
 }
 
 function setSpecies(row, name) {
@@ -430,6 +477,7 @@ function setSpecies(row, name) {
       else row.ing = Match.fillMyth(name, row.ing); // ミュウなどは固定の食材を入れる
     }
   }
+  row.origIng = [...row.ing];
   renderRow(row);
 }
 
@@ -488,12 +536,15 @@ function onEdit(ev) {
     row.level = t.value === '' ? NaN : Number(t.value);
     row.manualLevel = t.value === '' ? null : row.level; // 一括の切り替えで「読取」に戻したときに使う
   }
-  else if (key === 'skillLevel') row.skillLevel = t.value === '' ? '' : Number(t.value);
+  else if (key === 'skillLevel') {
+    row.skillLevel = t.value === '' ? '' : Number(t.value);
+    row.manualSkill = row.skillLevel;
+  }
   else if (key === 'shiny') row.shiny = t.checked;
   else if (key === 'mint') row.mint = t.checked;
   else if (key === 'ribbon') row.ribbon = Number(t.value);
   else if (key === 'seed') { Match.setSeed(row, t.checked); renderRow(row); return; }
-  else if (/^ing\d$/.test(key)) row.ing[key[3]] = t.value;
+  else if (/^ing\d$/.test(key)) { row.ing[key[3]] = t.value; row.origIng[key[3]] = t.value; }
   else if (/^sub\d$/.test(key)) Match.editSub(row, Number(key[3]), t.value);
   else row[key] = t.value;
   touch(row);
@@ -549,6 +600,7 @@ function init() {
   $('skill-level-all').addEventListener('change', (ev) => setSkillLevel(ev.target.value === '' ? null : Number(ev.target.value)));
 
   $('seed-all').addEventListener('change', (ev) => setSeedAll(ev.target.checked));
+  $('evolve-all').addEventListener('change', (ev) => setEvolveAll(ev.target.checked));
   $('ribbon-all').innerHTML = `<option value="" disabled hidden>(1匹ずつ指定)</option>` + RIBBONS.map((h) => `<option value="${h}">${RIBBON_LABELS[h]}</option>`).join('');
   $('ribbon-all').addEventListener('change', (ev) => setRibbonAll(Number(ev.target.value)));
 
@@ -645,6 +697,18 @@ init();
 BoxUi.init();
 AppMenu.init();
 Install.init(() => state.rows.length > 0 || !!$('progress').textContent.startsWith('読み取り中'));
+function refreshAllPics() {
+  for (const row of state.rows) {
+    const el = $('rows').querySelector(`[data-id="${row.id}"]`);
+    if (el) el.innerHTML = rowHtml(row);
+  }
+  if (state.rows.length) refresh();
+  BoxUi.refreshPics();
+}
+document.addEventListener('picmode-change', refreshAllPics);
+if (typeof PicStore !== 'undefined') {
+  PicStore.init().then(() => { if (PicStore.mode() === 'crop') refreshAllPics(); });
+}
 
 // オフライン対応。使えない環境でもそのまま動く
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {

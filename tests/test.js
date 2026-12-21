@@ -762,7 +762,7 @@ async function loadTests() {
   const [swT, htmlT, cssT, amT] = [await txt('../sw.js'), await txt('../index.html'), await txt('../css/style.css'), await txt('../js/appmenu.js')];
   const vs = [/VERSION = '(\d+)'/.exec(swT)?.[1], /name="app-version" content="(\d+)"/.exec(htmlT)?.[1], /--css-version: '(\d+)'/.exec(cssT)?.[1], /FILE_VERSION = '(\d+)'/.exec(amT)?.[1]];
   // 同じ名前の関数を2つ書くと、あとのものが前のものを上書きしてしまう(版55で「編集」が開かなくなった原因)
-  for (const f of ['boxui.js', 'app.js', 'reader.js', 'match.js', 'box.js', 'appmenu.js', 'import.js', 'install.js']) {
+  for (const f of ['boxui.js', 'app.js', 'reader.js', 'match.js', 'box.js', 'appmenu.js', 'import.js', 'picstore.js', 'install.js']) {
     const src = await txt('../js/' + f);
     // function 名前 と、const/let 名前 = (...) => の形(IIFE 直下=インデント2まで。関数の中の局所変数は別物)の両方(同じ名前を2回書くと、あとのものが前のものを上書きする)
     const names = [...src.matchAll(/^[ 	]*(?:async )?function (\w+)/gm), ...src.matchAll(/^ {0,2}(?:const|let) (\w+) = (?:async )?(?:\([^)]*\)|\w+) =>/gm)].map((m) => m[1]);
@@ -770,7 +770,7 @@ async function loadTests() {
   }
   // app.js と data/*.js と js/*.js のトップレベルの名前(行頭の const/let/var/function/class)が、ファイルをまたいで重複しないこと
   const top = new Map();
-  for (const f of ['../js/app.js', ...['berryfeat', 'dict', 'evolution', 'icons', 'ingcolor', 'pokeicons', 'pokemon', 'skills'].map((n) => `../data/${n}.js`), ...['appmenu', 'box', 'boxui', 'csv', 'import', 'install', 'match', 'reader', 'theme'].map((n) => `../js/${n}.js`)]) {
+  for (const f of ['../js/app.js', ...['berryfeat', 'dict', 'evolution', 'icons', 'ingcolor', 'pokeicons', 'pokemon', 'skills'].map((n) => `../data/${n}.js`), ...['appmenu', 'box', 'boxui', 'csv', 'import', 'install', 'match', 'picstore', 'reader', 'theme'].map((n) => `../js/${n}.js`)]) {
     for (const m of (await txt(f)).matchAll(/^(?:async function|function|const|let|var|class) (\w+)/gm)) top.set(m[1], [...(top.get(m[1]) ?? []), f]);
   }
   eq('トップレベルの名前がファイルをまたいで重複しない', [...top].filter(([, fs]) => fs.length > 1), []);
@@ -786,6 +786,38 @@ async function loadTests() {
     eq('CSV取り込み全員進化: 分岐だけ印(evoBranch)が付く', parsed.rows.map((r) => !!r.evoBranch), [false, false, true, true, false]);
     const packedBranch = Box.pack(parsed.rows[2]);
     eq('分岐の印は pack/unpack で保存され、needsCheck と lowKeys に反映される', [Box.unpack(packedBranch).evoBranch, Box.needsCheck(packedBranch), Box.lowKeys(Box.unpack(packedBranch)).includes('evolution')], [true, true, true]);
+  }
+  // 進化の段数とスキルレベルの上限
+  eq('進化の段数', [Import.evolveSteps('ゼニガメ', 'カメックス'), Import.evolveSteps('ゼニガメ', 'カメール'), Import.evolveSteps('カメックス', 'ゼニガメ'), Import.evolveSteps('ヤドン', 'ヤドキング')], [2, 1, 0, 1]);
+  eq('スキルレベルの上限(6/7/8)', [Import.maxSkillLevel('ラルトス'), Import.maxSkillLevel('ゼニガメ'), Import.maxSkillLevel('リオル'), Import.maxSkillLevel('イーブイ'), Import.maxSkillLevel('ニンフィア')], [6, 7, 8, 7, 6]);
+  eq('進化でスキルレベルが上がり上限で止まる', [Import.evolvedSkill('ゼニガメ', 'カメックス', 1), Import.evolvedSkill('ゼニガメ', 'カメックス', 6), Import.evolvedSkill('ラルトス', 'サーナイト', 5), Import.evolvedSkill('リオル', 'ルカリオ', 7), Import.evolvedSkill('ゼニガメ', 'カメックス', '')], [3, 7, 6, 8, '']);
+  {
+    const parsed = Import.parse('ポケモン,レベル,スキルレベル,せいかく\nゼニガメ,10,1,ようき\nヤドン,20,2,おだやか');
+    Import.evolveRows(parsed.rows);
+    eq('CSV取り込み全員進化でスキルレベルも上がる(分岐はそのまま)', parsed.rows.map((r) => [r.species, r.skillLevel]), [['カメックス', 3], ['ヤドン', 2]]);
+  }
+  // 食材の切り抜き判定(薄い枠・隠れた枠・切れた枠は覚えない)
+  eq('食材切り抜き: 名札に隠れた枠・鍵付き・画面端は false', [
+    Reader.canCropIng(1000, 2000, 340, 495, 340, 0, 15),
+    Reader.canCropIng(1000, 2000, 340, 660, 340, 1, 15),
+    Reader.canCropIng(1000, 2000, 340, 660, 340, 1, 30),
+    Reader.canCropIng(1000, 2000, 340, 825, 340, 2, 50),
+    Reader.canCropIng(1000, 2000, 340, 825, 340, 2, 60),
+    Reader.canCropIng(1000, 2000, 100, 660, 20, 1, 60),
+    Reader.canCropIng(1000, 2000, 100, 970, 340, 2, 60),
+  ], [false, false, true, false, true, false, false]);
+  // ポケモンと食材の絵の出し分け
+  {
+    const prevMode = PicStore.mode();
+    await PicStore.clear();
+    await PicStore.putMany([['poke:ピカチュウ:0', 'data:image/png;base64,AA'], ['poke:ピカチュウ:1', 'data:image/png;base64,BB'], ['ing:あまいミツ', 'data:image/png;base64,CC']]);
+    PicStore.setMode('icon');
+    eq('イラスト表示では切り抜きを出さない', [PicStore.pokeSrc('ピカチュウ', false), PicStore.ingHtml('あまいミツ').startsWith('<svg')], [null, true]);
+    PicStore.setMode('crop');
+    eq('スクショ表示: 通常・色違い・未登録の出し分け', [PicStore.pokeSrc('ピカチュウ', false), PicStore.pokeSrc('ピカチュウ', true), PicStore.pokeSrc('フシギダネ', false)], ['data:image/png;base64,AA', 'data:image/png;base64,BB', null]);
+    eq('スクショ表示: 食材のある・なしの出し分け', [PicStore.ingHtml('あまいミツ').includes('data:image/png;base64,CC'), PicStore.ingHtml('とくせんリンゴ').startsWith('<svg')], [true, true]);
+    await PicStore.clear();
+    PicStore.setMode(prevMode);
   }
   eq('版: sw.js・index.html・style.css・appmenu.js が同じ番号', new Set(vs).size === 1 && !!vs[0], true);
 }
