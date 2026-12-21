@@ -87,7 +87,8 @@ const BoxUi = (() => {
     if (typeof PicStore !== 'undefined') {
       const entries = [];
       for (const row of state.rows) {
-        if (row.pokeCrop && row.shown && Match.find(row.shown)) {
+        if (!Match.find(row.shown)) continue; // スクショの種族が決まっていない(推定や、あやふやな読みのまま)なら、食材の名前も決まらないので覚えない
+        if (row.pokeCrop) {
           entries.push([`poke:${row.shown}:${row.shiny ? 1 : 0}`, row.pokeCrop]);
         }
         if (Match.find(row.species) && !row.low.has('ing')) {
@@ -835,17 +836,20 @@ const BoxUi = (() => {
     if (enabled() && !g('pane-box').hidden) renderGrid();
     if (sheet && sheet.row) {
       const ingWrap = sheetEl().querySelector('.sheet-ing');
-      if (ingWrap) ingWrap.innerHTML = ingredientField(sheet.row, Match.ingredientsOf(sheet.row.species) ?? INGREDIENTS);
+      if (ingWrap) {
+        ingWrap.innerHTML = ingredientField(sheet.row, Match.ingredientsOf(sheet.row.species) ?? INGREDIENTS);
+        refreshRow(sheet.row, sheetEl()); // オレンジ枠を付け直す
+      }
     }
   }
   function confirmClearPics() {
     ask('覚えたポケモンと食材の絵をすべて消しますか？<b class="box-danger">この操作は取り消せません。</b>', [
       { label: '消す', cls: 'danger', fn: () => {
         if (typeof PicStore !== 'undefined') {
-          PicStore.clear().then(() => {
+          PicStore.clear().then((ok) => {
             refreshPics();
             document.dispatchEvent(new CustomEvent('picmode-change'));
-            toast('覚えた絵を消しました。');
+            toast(ok ? '覚えた絵を消しました。' : '端末の保存場所を開けず、消せませんでした。アプリを開き直してからお試しください。');
           });
         }
       } },

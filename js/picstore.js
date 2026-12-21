@@ -23,7 +23,12 @@ const PicStore = (() => {
     if (dbPromise) return dbPromise;
     dbPromise = new Promise((resolve) => {
       let done = false;
-      const fin = (v) => { if (!done) { done = true; resolve(v); } };
+      const fin = (v) => {
+        if (done) return;
+        done = true;
+        if (!v) dbPromise = null; // 開けなかった・時間切れのときは覚えておかず、次に使うときにもう一度開く
+        resolve(v);
+      };
       setTimeout(() => fin(null), 1500);
       try {
         if (typeof indexedDB === 'undefined') { fin(null); return; }
@@ -119,5 +124,5 @@ const PicStore = (() => {
     return typeof INGREDIENT_ICONS !== 'undefined' ? (INGREDIENT_ICONS[name] ?? '') : '';
   }
 
-  return { mode, setMode, init, get, putMany, clear, pokeSrc, ingHtml, _size: () => cache.size };
+  return { mode, setMode, init, get, putMany, clear, pokeSrc, ingHtml, _all: () => [...cache] };
 })();

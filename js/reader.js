@@ -268,30 +268,55 @@ const Reader = (() => {
     return c.toDataURL('image/png');
   }
 
-  // 食材の枠を切り抜けるか判定する。
-  // 鍵がかかって薄く表示されている枠(Lv不足・Lv不明)・名札に隠れた枠・画面の端で切れている枠は覚えない
-  function canCropIng(W, H, cardB, cx, cy, idx, level) {
+  // 食材の枠を切り抜けるか、位置とレベルで判定する。
+  // 鍵がかかって薄く表示されている枠(Lv不足・Lv不明)・名札に隠れた枠・画面の端で切れている枠は覚えない。
+  // cardA は名札の上端。それより上には、端末の時計や電池の表示が重なることがある
+  const ING_HALF = 0.062; // 切り抜く範囲の半分(画面の幅に対する割合)。瓶のふたから底までが入り、円(半径 0.068)からははみ出さない
+  function canCropIng(W, H, cardB, cx, cy, idx, level, cardA = 0) {
     if (idx === 1 && !(level >= 30)) return false;
     if (idx === 2 && !(level >= 60)) return false;
-    const r = W * 0.056;
-    if (cx - r < 0 || cx + r > W || cy - r < 0 || cy + r > H) return false;
+    const r = W * ING_HALF;
+    if (cx - r < 0 || cx + r > W || cy - r < cardA || cy + r > H) return false;
     // 名札は画面の左半分(おおよそ 0.57W まで)にかかる。1枠目など名札と重なる位置で、上端が名札の下端より上なら隠れている
     if (cx - r < W * 0.57 && cy - r < cardB) return false;
     return true;
   }
 
-  // 食材の円を 96x96 で切り抜く。右下の「x2」などの個数札の領域は、円の地のクリーム色で塗って消す
+  // 薄く表示された枠か(レベルを読み違えたときの備え)。絵の縁取りの濃さで見る。
+  // 見本の実測では、暗いほうから 3% の明るさが、開いている枠は 87〜99、鍵の枠は 179〜185
+  const FADED_LUMA = 140;
+  function isFadedIng(P, cx, cy) {
+    const h = Math.round(P.W * 0.045), x0 = Math.max(0, Math.round(cx - h)), y0 = Math.max(0, Math.round(cy - h));
+    const d = P.c.getContext('2d', { willReadFrequently: true }).getImageData(x0, y0, 2 * h, 2 * h).data;
+    const l = [];
+    for (let k = 0; k < d.length; k += 4) l.push(luma(d[k], d[k + 1], d[k + 2]));
+    l.sort((a, b) => a - b);
+    return l[Math.floor(l.length * 0.03)] > FADED_LUMA;
+  }
+
+  // 食材の円を 96x96 で切り抜く。右下の「x2」などの個数の札は、札の形に合わせて、円の地のクリーム色で塗って消す。
+  // 地の色は、絵がかからない円の縁の近く(左側)の何点かの中央の値
   function ingCropOf(P, cx, cy) {
-    const W = P.W, half = W * 0.052, S = 96;
+    const W = P.W, half = W * ING_HALF, S = 96;
     const c = document.createElement('canvas');
     c.width = c.height = S;
     const ctx = c.getContext('2d');
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(P.c, cx - half, cy - half, 2 * half, 2 * half, 0, 0, S, S);
-    const bg = P.px(cx - W * 0.04, cy + W * 0.01);
-    ctx.fillStyle = `rgb(${bg[0]}, ${bg[1]}, ${bg[2]})`;
+    const rim = [130, 150, 165, 180, 195, 210, 230].map((deg) => {
+      const t = deg * Math.PI / 180;
+      return P.px(cx + W * 0.064 * Math.cos(t), cy + W * 0.064 * Math.sin(t));
+    });
+    const bg = [0, 1, 2].map((k) => rim.map((p) => p[k]).sort((a, b) => a - b)[3]);
+    ctx.fillStyle = `rgb(${bg.join(', ')})`;
+    // 札は左上が丸い横長の形。右と下は切り抜きの外まで続く
+    const x = S * 0.63, y = S * 0.785, r = S * 0.15;
     ctx.beginPath();
-    ctx.ellipse(S * 0.84, S * 0.90, S * 0.28, S * 0.17, 0, 0, Math.PI * 2);
+    ctx.moveTo(S, y);
+    ctx.lineTo(x + r, y);
+    ctx.quadraticCurveTo(x, y, x, y + r);
+    ctx.lineTo(x, S);
+    ctx.lineTo(S, S);
     ctx.fill();
     return c.toDataURL('image/png');
   }
@@ -513,7 +538,7 @@ const Reader = (() => {
       berry: berryFeature(P, iy),
     };
     const ingCy = iy + W * 0.003;
-    res.ingCrops = icon.map((cx, i) => (canCropIng(W, P.H, card.b, cx, ingCy, i, res.level) ? ingCropOf(P, cx, ingCy) : null));
+    res.ingCrops = icon.map((cx, i) => (canCropIng(W, P.H, card.b, cx, ingCy, i, res.level, card.a) && !isFadedIng(P, cx, ingCy) ? ingCropOf(P, cx, ingCy) : null));
     return res;
   }
 
@@ -538,5 +563,5 @@ const Reader = (() => {
     } finally { URL.revokeObjectURL(url); }
   }
 
-  return { read, readName, readSkillNameOnly, contentColumn, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, canCropIng, ingCropOf, isPrepared: () => prepared };
+  return { read, readName, readSkillNameOnly, contentColumn, iconFeature, iconColors, spriteLab, berryFeatureAt, berryFeature, analyze, locate, getPixels, startWorker, levelDigitSpan, canCropIng, isFadedIng, ingCropOf, isPrepared: () => prepared };
 })();

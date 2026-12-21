@@ -742,6 +742,90 @@ eq('表示中が0匹なら「全部」', Box.allPicked(new Set([1]), []), false)
 
 // 読み取り用データの読み込み。失敗しても止まらない
 const outcome = (p) => p.then((v) => `成功 ${v}`, () => '失敗');
+const SKILL_MAX6 = ['いやしのはどう (げんきエールS)', 'おてつだいブースト', 'きのみジュース (げんきオールS)', 'きのみバースト', 'げんきエールS', 'げんきオールS', 'げんきチャージS', 'つきのひかり (げんきチャージS)', 'ばけのかわ (きのみバースト)', 'ほっぺすりすり (げんきエールS)', 'みかづきのいのり (げんきオールS)', 'りゅうせいぐん (きのみバースト)', 'サイコブレイク (きのみゾーン)', '料理チャンスS'];
+
+// 本体(index.html)を枠の中で開き、行の進化とスキルレベルを確かめる
+async function appEvolveTests() {
+  const f = document.createElement('iframe');
+  f.style.cssText = 'position:absolute;left:-9999px;width:390px;height:800px';
+  f.src = '../index.html';
+  document.body.append(f);
+  await new Promise((ok) => { f.onload = ok; });
+  const g = f.contentWindow.eval('({ state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies })');
+  const add = (name, skillLevel) => {
+    const row = g.newRow();
+    g.applyReading(row, { name, nature: 'ようき', sub: ['', '', '', '', ''], subColor: [], level: 60, skillName: '', skillLevel, clues: { amount: [null, null], s21: null, s31: null, s32: null, color: [null, null], sprite: [], berry: null }, icon: '', warnings: [] });
+    g.addRow(row);
+    return row;
+  };
+  const st = (r) => [r.species, r.skillLevel];
+  const type = (r, v) => { const i = f.contentDocument.querySelector(`[data-id="${r.id}"] [data-edit="skillLevel"]`); i.value = v; i.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); };
+  const a = add('ゼニガメ', 2), b = add('ゼニガぬ', 2), c = add('イーブイ', 7);
+  g.setEvolveAll(true); g.setEvolveAll(true);
+  eq('全員進化: 段数だけ上がり、何度押しても足しすぎない(名前がオレンジ枠の行も)', [st(a), st(b), st(c), c.evoBranch], [['カメックス', 4], ['カメックス', 4], ['イーブイ', 7], true]);
+  const late = add('ヒトカゲ', 1);
+  eq('全員進化: あとから足した行にも効く', st(late), ['リザードン', 3]);
+  g.setEvolveAll(false);
+  eq('全員進化: 外すと元の種族とスキルレベルに戻る', [st(a), st(b), st(c), c.evoBranch], [['ゼニガメ', 2], ['ゼニガメ', 2], ['イーブイ', 7], false]);
+  g.evolveTo(c, 'ニンフィア'); g.setEvolveAll(true);
+  eq('全員進化: 分かれ道の進化先を手で選んだ行はそのまま', [st(c), c.evoBranch], [['ニンフィア', 6], false]);
+  g.setSpecies(a, 'ヒトカゲ');
+  eq('種族の訂正(一括あり): 直した種族から進化し、前に足した分は重ならない', st(a), ['リザードン', 4]);
+  const cr = add('コイル', 2); g.setEvolveAll(false); g.setEvolve(cr, true); g.setSpecies(cr, 'ヒトカゲ');
+  eq('種族の訂正(一括なし): 1匹ごとの進化で足した分は残らず、進化もしない', st(cr), ['ヒトカゲ', 2]);
+  g.setEvolveAll(true);
+  g.setSkillLevel(5); type(b, '3'); g.setEvolveAll(false); g.setEvolveAll(true);
+  eq('一括のスキルレベルのあとに手で直した値は、進化を切り替えても残る', [a.skillLevel, b.skillLevel], [5, 3]);
+  g.setSkillLevel(null);
+  eq('一括を「読取」に戻すと、読み取った値+段数(手で直した行はその値)', [st(a), st(b)], [['リザードン', 4], ['カメックス', 3]]);
+  g.setEvolve(b, false);
+  eq('1匹ごとの「進化する」を外すと元の種族に戻る', b.species, 'ゼニガメ');
+
+  // 「全員進化させる」が入っている間に、あとから種族を選んだ行・直した行
+  g.setEvolveAll(true);
+  const q = (r, s) => f.contentDocument.querySelector(`[data-id="${r.id}"] ${s}`);
+  const n1 = add('時雨', 3), n2 = add('時雨', 3);
+  eq('ニックネームの行は、種族を選ぶまで進化もスキルレベルも変えない', st(n1), ['', 3]);
+  g.setSpecies(n1, 'ゼニガメ'); g.setSpecies(n2, 'イーブイ');
+  eq('全員進化: あとから種族を選んだ行も進化し、分かれ道は印だけ', [st(n1), n1.shown, st(n2), n2.evoBranch], [['カメックス', 5], 'ゼニガメ', ['イーブイ', 3], true]);
+  g.setSpecies(n1, 'ヒトカゲ');
+  eq('全員進化: 種族を直した行も、直した種族から進化する(足しすぎない)', [st(n1), n1.shown], [['リザードン', 5], 'ヒトカゲ']);
+  q(n1, '[data-evolve]').click();
+  eq('その行の「進化する」を外すと、一括が入っていても戻る', st(n1), ['ヒトカゲ', 3]);
+  g.setSpecies(n1, 'フシギダネ');
+  eq('「進化する」を外した行は、種族を直しても進化させない', st(n1), ['フシギダネ', 3]);
+  g.setEvolveAll(true);
+  eq('一括を押し直すと、外した行も進化する', st(n1), ['フシギバナ', 5]);
+  const fz = add('ゼニガぬ', 2), inp = q(fz, '[data-species]');
+  inp.dispatchEvent(new f.contentWindow.Event('focusout', { bubbles: true }));
+  eq('あやふやな名前から進化した行を、名前の欄を押して確定しても段数の分は消えない', [st(fz), fz.shown, fz.low.has('species')], [['カメックス', 4], 'ゼニガメ', false]);
+  const tp = add('時雨', 2), box = q(tp, '[data-species]');
+  box.value = 'ゼニガメ'; box.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true }));
+  box.dispatchEvent(new f.contentWindow.Event('focusout', { bubbles: true }));
+  eq('全員進化: 名前を打って欄を離れたときも進化する', [st(tp), tp.shown, q(tp, '[data-species]').value], [['カメックス', 4], 'ゼニガメ', 'カメックス']);
+  g.setEvolveAll(false);
+  const gs = add('時雨', 5); gs.species = 'カメックス';
+  g.evolveTo(gs, 'カメール');
+  eq('3の行で、推定で入った最終進化形を進化前に選び直しても、読み取った値のまま', st(gs), ['カメール', 5]);
+
+  // BOX の編集。開くたびに、保存した種族とスキルレベルが元の値になる(boxui.js の loadSheetRow と同じ形)
+  let saved = g.Box.pack(Object.assign(g.newRow(), { species: 'ゼニガメ', level: 30, skillLevel: 2, ing: [...g.Match.combos('ゼニガメ')[0].ing], nature: 'ようき' }));
+  const edit = (...names) => {
+    const p = g.Box.unpack(saved), row = Object.assign(g.newRow(), p, { shown: p.species, readSkill: p.skillLevel });
+    g.extraRows.set(row.id, row);
+    const seen = names.map((n) => { g.evolveTo(row, n, false); return row.skillLevel; });
+    saved = g.Box.pack(row);
+    g.extraRows.delete(row.id);
+    return seen;
+  };
+  eq('BOX: 開き直して進化と戻すをくり返しても増え続けない', [edit('カメックス'), edit('ゼニガメ'), edit('カメックス'), edit('カメール'), edit('カメックス')], [[4], [2], [4], [3], [4]]);
+  saved[1] = 'ゼニガメ'; saved[3] = 6;
+  eq('BOX: 同じ編集の間なら、上限で切られても元の値に正確に戻る', edit('カメックス', 'ゼニガメ', 'カメックス', 'ゼニガメ'), [7, 6, 7, 6]);
+  eq('BOX: 上限で切られたあとに開き直すと、切られた値から引く(増えはしない)', [edit('カメックス'), edit('ゼニガメ'), edit('カメックス')], [[7], [5], [7]]);
+  eq('BOX: 保存の形は変わらない', saved.length, 11);
+  f.remove();
+}
+
 async function loadTests() {
   const never = new Promise(() => {});
   eq('読み込めれば使える', await outcome(Reader.startWorker(async () => 'worker', 'eng', {}, 1000)), '成功 worker');
@@ -805,6 +889,7 @@ async function loadTests() {
     Import.evolveRows(parsed.rows);
     eq('CSV取り込み全員進化でスキルレベルも上がる(分岐はそのまま)', parsed.rows.map((r) => [r.species, r.skillLevel]), [['カメックス', 3], ['ヤドン', 2]]);
   }
+  eq('進化前に戻すと段数だけ下がり、1 で止まる(BOX)', [Import.evolvedSkill('カメックス', 'ゼニガメ', 4, true), Import.evolvedSkill('カメックス', 'カメール', 4, true), Import.evolvedSkill('カメックス', 'ゼニガメ', 1, true), Import.evolvedSkill('ニンフィア', 'イーブイ', 6, true), Import.evolvedSkill('ヤドラン', 'ヤドキング', 3, true), Import.evolvedSkill('カメックス', 'カメックス', 4, true), Import.evolvedSkill('カメックス', 'ゼニガメ', 4)], [2, 3, 1, 5, 3, 4, 4]);
   // 食材の切り抜き判定(薄い枠・隠れた枠・切れた枠は覚えない)
   eq('食材切り抜き: 名札に隠れた枠・鍵付き・画面端は false', [
     Reader.canCropIng(1000, 2000, 340, 495, 340, 0, 15),
@@ -815,9 +900,35 @@ async function loadTests() {
     Reader.canCropIng(1000, 2000, 100, 660, 20, 1, 60),
     Reader.canCropIng(1000, 2000, 100, 970, 340, 2, 60),
   ], [false, false, true, false, true, false, false]);
+  eq('食材切り抜き: 名札の上端より上(時計や電池が重なる所)にかかる枠は false', [
+    Reader.canCropIng(1000, 2000, 340, 825, 190, 2, 60, 134), Reader.canCropIng(1000, 2000, 340, 825, 200, 2, 60, 134),
+  ], [false, true]);
+  {
+    // 地がクリーム色、真ん中に食材の絵(暗い縁取り)、右下に札がある画面を作る。inkA は絵の濃さ(鍵の枠は薄い)
+    const fake = (inkA) => {
+      const c = document.createElement('canvas'); c.width = 1000; c.height = 600;
+      const x = c.getContext('2d', { willReadFrequently: true });
+      x.fillStyle = 'rgb(255,251,224)'; x.fillRect(0, 0, 1000, 600);
+      x.fillStyle = `rgba(150,75,35,${inkA})`; x.fillRect(460, 260, 80, 80);
+      x.fillStyle = 'rgb(255,0,0)'; x.fillRect(520, 340, 60, 30);
+      return { c, W: 1000, H: 600, px: (a, b) => [...x.getImageData(Math.round(a), Math.round(b), 1, 1).data].slice(0, 3) };
+    };
+    eq('食材切り抜き: 薄い枠を絵の濃さで見分ける', [Reader.isFadedIng(fake(1), 500, 300), Reader.isFadedIng(fake(0.4), 500, 300)], [false, true]);
+    const im = new Image(); im.src = Reader.ingCropOf(fake(1), 500, 300); await im.decode();
+    const c = document.createElement('canvas'); c.width = c.height = 96;
+    const x = c.getContext('2d'); x.drawImage(im, 0, 0);
+    const at = (a, b) => [...x.getImageData(a, b, 1, 1).data].slice(0, 3);
+    eq('食材切り抜き: 札は地の色で消え、絵は残る', [at(80, 88), at(48, 48)], [[255, 251, 224], [150, 75, 35]]);
+  }
+  // 上限が 6 のスキルの一覧。新しいスキルが増えたら、getMaxSkillLevel を見て js/import.js の一覧に足すか、ここに足す
+  eq('スキルレベルの上限: 一覧にないスキル(6になる)は、6 と確かめたものだけ', [...new Set(POKEMON.filter((p) => Import.maxSkillLevel(p.name) === 6).map((p) => MAIN_SKILLS[p.name]))].sort(), SKILL_MAX6);
+  // 進化とスキルレベル(js/app.js の画面の部品を使う処理。別の枠で本体を開いて確かめる)
+  await appEvolveTests();
   // ポケモンと食材の絵の出し分け
   {
     const prevMode = PicStore.mode();
+    await PicStore.init();
+    const saved = PicStore._all(); // 同じ場所で開いたアプリの絵を消さないよう、終わりに戻す
     await PicStore.clear();
     await PicStore.putMany([['poke:ピカチュウ:0', 'data:image/png;base64,AA'], ['poke:ピカチュウ:1', 'data:image/png;base64,BB'], ['ing:あまいミツ', 'data:image/png;base64,CC']]);
     PicStore.setMode('icon');
@@ -826,6 +937,7 @@ async function loadTests() {
     eq('スクショ表示: 通常・色違い・未登録の出し分け', [PicStore.pokeSrc('ピカチュウ', false), PicStore.pokeSrc('ピカチュウ', true), PicStore.pokeSrc('フシギダネ', false)], ['data:image/png;base64,AA', 'data:image/png;base64,BB', null]);
     eq('スクショ表示: 食材のある・なしの出し分け', [PicStore.ingHtml('あまいミツ').includes('data:image/png;base64,CC'), PicStore.ingHtml('とくせんリンゴ').startsWith('<svg')], [true, true]);
     await PicStore.clear();
+    await PicStore.putMany(saved);
     PicStore.setMode(prevMode);
   }
   eq('版: sw.js・index.html・style.css・appmenu.js が同じ番号', new Set(vs).size === 1 && !!vs[0], true);

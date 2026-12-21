@@ -197,12 +197,15 @@ const Import = (() => {
     return 0;
   }
 
-  function evolvedSkill(from, to, baseSkill) {
+  // from のときのスキルレベル baseSkill を、to に変えたときの値にする。進化した段数だけ足し、上限で止める。
+  // down が true なら、進化前に戻した段数だけ引く(下限は 1)。にとよんさんの PokemonIv.ts の clone と同じ足し引き
+  function evolvedSkill(from, to, baseSkill, down = false) {
     if (baseSkill === '' || baseSkill === null || baseSkill === undefined) return '';
     if (!Number.isInteger(baseSkill) || baseSkill < 1) return baseSkill;
-    const steps = evolveSteps(from, to);
-    if (steps <= 0) return baseSkill;
-    return Math.min(maxSkillLevel(to), baseSkill + steps);
+    if (from === to) return baseSkill;
+    const steps = evolveSteps(from, to) - (down ? evolveSteps(to, from) : 0);
+    if (steps === 0 && !down) return baseSkill;
+    return Math.max(1, Math.min(maxSkillLevel(to), baseSkill + steps));
   }
 
   // 取り込んだ個体をそれぞれ最終進化にする(系統は data/evolution.js)。

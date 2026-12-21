@@ -14,13 +14,15 @@ const rowEl = (row) => document.querySelector(`.row[data-id="${row.id}"]`);
 function newRow(image = null) {
   return {
     id: state.nextId++, image,
-    nickname: '', species: '', level: NaN, readLevel: null, manualLevel: null, skillLevel: '', readSkill: '', manualSkill: null,
+    nickname: '', species: '', level: NaN, readLevel: null, manualLevel: null, skillLevel: '', readSkill: '', manualSkill: null, skillFixed: false, // skillFixed: 一括のスキルLvを選んだあとに手で直した(一括より優先する)
     ing: ['', '', ''], origIng: ['', '', ''], ingCrops: [null, null, null], pokeCrop: null,
     nature: '', sub: ['', '', '', '', ''], shiny: false, mint: false, ribbon: 0, seed: false, base: null, picked: false,
     versatile: '',    // ミュウの選んだメインスキル(Match.VERSATILE の12種)。スクショからは読めないので手で選ぶ。'' は未選択
     low: new Set(), candidates: [], clues: null, icon: '', notes: [],
     skillRead: '',    // スクショから読んだメインスキル名(種族から引いた名前との食い違いを調べる)
     shown: '',        // スクショに写っている種族。進化を選んでも変わらない(見本の保存と「進化する」の基準)
+    evoFrom: '',      // shown がない行(名前の読みがあやふやな行など)の、進化させる前の種族。外したときに戻す先と、段数の数え始め
+    evoOff: false,    // この行だけ「進化する」を外した(「全員進化させる」より優先する。一括を押し直すと消える)
     pending: false,   // 「進化する」を入れたが、分岐があって進化先が決まっていない
   };
 }
@@ -170,7 +172,7 @@ function evolutionField(row) {
   const names = Match.line(row.species);
   if (names.length < 2) return '';
   const opts = names.map((n) => `<option value="${esc(n)}"${n === row.species ? ' selected' : ''}>${esc(n)}</option>`).join('');
-  const from = Match.find(row.shown) ? row.shown : row.species;
+  const from = evoBase(row);
   const canEvolve = Match.descendants(from).length > 0;
   const on = Match.descendants(from).includes(row.species) || row.pending;
   return `<div class="field evo${row.pending ? ' missing' : ''}" data-key="evolution">
@@ -385,16 +387,22 @@ function setRibbonAll(hours) {
   refresh();
 }
 
+// 進化させる前の種族(進化の段数を数え始める種族。「進化する」を外すとここに戻る)
+const evoBase = (row) => [row.shown, row.evoFrom].find((n) => Match.find(n)) ?? row.species;
+
+// 行に入れるスキルレベル。一括のあとで手で直した値 → 一括の値 → 手で直した値 → 読み取った値+進化した段数 の順
 function skillLevelOf(row) {
-  if (!extraRows.has(row.id) && state.bulkSkill !== null) return state.bulkSkill;
+  if (!extraRows.has(row.id) && state.bulkSkill !== null && !row.skillFixed) return state.bulkSkill;
   if (row.manualSkill !== null) return row.manualSkill;
-  const from = Match.find(row.shown) ? row.shown : row.species;
-  return Import.evolvedSkill(from, row.species, row.readSkill);
+  // 進化前に選び直したとき、段数の分を引くのは BOX の個体だけ。3の行の値はスクショに写っている値で、
+  // 選び直しは種族の訂正(推定で入った最終進化形を直すなど)のことが多いので、引かない
+  return Import.evolvedSkill(evoBase(row), row.species, row.readSkill, extraRows.has(row.id));
 }
 
 function setSkillLevel(level) {
   state.bulkSkill = level;
   for (const row of state.rows) {
+    row.skillFixed = false;
     row.skillLevel = skillLevelOf(row);
     $('rows').querySelector(`[data-id="${row.id}"] [data-edit="skillLevel"]`).value = row.skillLevel;
   }
@@ -403,12 +411,12 @@ function setSkillLevel(level) {
 }
 
 function applyBulkEvolve(row, on) {
-  const from = Match.find(row.shown) ? row.shown : row.species;
+  const from = evoBase(row);
   if (!on) {
     row.pending = false;
     row.evoBranch = false;
     row.low.delete('evolution');
-    if (Match.find(row.shown)) evolveTo(row, row.shown, false);
+    if (Match.find(from)) evolveTo(row, from, false);
     else row.skillLevel = skillLevelOf(row);
     return;
   }
@@ -416,6 +424,8 @@ function applyBulkEvolve(row, on) {
   const finals = Match.finals(from);
   if (finals.length === 1) {
     evolveTo(row, finals[0], false);
+  } else if (finals.includes(row.species)) {
+    row.skillLevel = skillLevelOf(row); // 分かれ道の進化先を手で選んである。選んだ種族のまま
   } else {
     row.species = from;
     row.pending = false;
@@ -428,6 +438,7 @@ function applyBulkEvolve(row, on) {
 function setEvolveAll(on) {
   state.bulkEvolve = on;
   for (const row of state.rows) {
+    row.evoOff = false;
     applyBulkEvolve(row, on);
     $('rows').querySelector(`[data-id="${row.id}"]`).innerHTML = rowHtml(row);
   }
@@ -436,6 +447,7 @@ function setEvolveAll(on) {
 
 // 進化の系統から選ぶ。食材の名前は引き継ぎ、新しい種族に合わないものだけ空にする
 function evolveTo(row, name, doRender = true) {
+  if (!Match.find(row.shown) && !row.evoFrom) row.evoFrom = row.species;
   row.species = name;
   row.pending = false;
   row.evoBranch = false;
@@ -452,7 +464,7 @@ function evolveTo(row, name, doRender = true) {
 
 // 「進化する」。分岐がなければ最終進化形へ、あれば進化先を選ぶまで出力を止める。外すとスクショの種族に戻る
 function setEvolve(row, on) {
-  const from = Match.find(row.shown) ? row.shown : row.species;
+  const from = evoBase(row);
   if (!on) { row.pending = false; evolveTo(row, from); return; }
   const finals = Match.finals(from);
   if (finals.length === 1) evolveTo(row, finals[0]);
@@ -462,6 +474,8 @@ function setEvolve(row, on) {
 function setSpecies(row, name) {
   row.species = name;
   row.shown = name;
+  row.evoFrom = '';
+  row.skillLevel = skillLevelOf(row); // 種族の訂正では足さない。訂正の前に進化で足した分は、読み取った値に戻る
   row.pending = false;
   row.evoBranch = false;
   row.low.delete('species');
@@ -478,6 +492,8 @@ function setSpecies(row, name) {
     }
   }
   row.origIng = [...row.ing];
+  // 「全員進化させる」が入っている間は、あとから種族を選んだ行・直した行も進化させる
+  if (state.bulkEvolve && !extraRows.has(row.id) && !row.evoOff) applyBulkEvolve(row, true);
   renderRow(row);
 }
 
@@ -539,6 +555,7 @@ function onEdit(ev) {
   else if (key === 'skillLevel') {
     row.skillLevel = t.value === '' ? '' : Number(t.value);
     row.manualSkill = row.skillLevel;
+    row.skillFixed = true;
   }
   else if (key === 'shiny') row.shiny = t.checked;
   else if (key === 'mint') row.mint = t.checked;
@@ -562,14 +579,21 @@ function bindRowEvents(rows) {
   rows.addEventListener('input', onEdit);
   rows.addEventListener('change', onEdit);
   rows.addEventListener('change', (ev) => {
-    if (ev.target.matches('[data-evo]')) evolveTo(rowOf(ev.target), ev.target.value);
-    else if (ev.target.matches('[data-evolve]')) setEvolve(rowOf(ev.target), ev.target.checked);
+    const row = ev.target.matches('[data-evo], [data-evolve]') ? rowOf(ev.target) : null;
+    if (!row) return;
+    if (ev.target.matches('[data-evo]')) {
+      row.evoOff = !Match.descendants(evoBase(row)).includes(ev.target.value); // 進化前を選ぶのは「進化する」を外すのと同じ
+      evolveTo(row, ev.target.value);
+    } else {
+      row.evoOff = !ev.target.checked;
+      setEvolve(row, ev.target.checked);
+    }
   });
   rows.addEventListener('input', (ev) => {
     if (!ev.target.matches('[data-species]')) return;
     const row = rowOf(ev.target);
     const typed = Match.find(ev.target.value) ? ev.target.value : '';
-    if (typed !== row.species) { row.shown = ''; row.pending = false; } // 入力が変わったら、確定は離れたときに行う
+    if (typed !== row.species) { row.shown = ''; row.evoFrom = ''; row.pending = false; } // 入力が変わったら、確定は離れたときに行う
     row.species = typed;
     showChoices(ev.target, row);
     touch(row);
@@ -579,7 +603,14 @@ function bindRowEvents(rows) {
     if (!ev.target.matches('[data-species]')) return;
     closeChoices();
     const row = rowOf(ev.target);
-    if (Match.find(ev.target.value) && (ev.target.value !== row.species || !row.shown)) setSpecies(row, ev.target.value);
+    const v = ev.target.value;
+    if (!Match.find(v)) return;
+    if (!row.shown && v === row.species && Match.find(row.evoFrom)) { // 推定・あやふやな名前から進化させた行を、そのまま確定した
+      row.shown = row.evoFrom;
+      row.evoFrom = '';
+      row.low.delete('species');
+      renderRow(row);
+    } else if (!row.shown || (v !== row.species && v !== row.shown)) setSpecies(row, v); // v が shown と同じなのは、選んだ直後に進化させて欄を描き直したとき
   });
 }
 
