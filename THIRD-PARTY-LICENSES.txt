@@ -7,8 +7,24 @@
 
 ■ 種族ごとのメインスキル名(data/skills.js)
   出どころ: nitoyon/pokesleep-tool の src/data/pokemon.json と src/i18n/ja/skills.json
-  取得元のコミット: https://github.com/nitoyon/pokesleep-tool/tree/f900b1a0c0377f7dea81104a8b4ff5acc6205ff2
+  取得元のコミット: https://github.com/nitoyon/pokesleep-tool/tree/b5ef00fdb1a04dfc30dc9a810b9673d915e0008b
   tools/build_skills.js で、種族名をこのアプリの名前に直して写したものです。MIT License で提供されています。
+
+■ 一部種族のポケモンデータ(data/pokemon.js の一部)
+  対象: モンメン・エルフーン(コミット 810edfaa)、ガーディ(ヒスイ)・ウインディ(ヒスイ)(コミット 82ce24f3)、
+        リオル(ホリデー)・ユキハミ・モスノウ(コミット b5ef00fd)
+  出どころ: nitoyon/pokesleep-tool の src/data/pokemon.json
+  https://github.com/nitoyon/pokesleep-tool
+  MIT License で提供されています。
+
+■ その他の第三者データ・部品
+  - data/pokemon.js の種族・食材・タイプ: nerolis-lab (Apache License 2.0)
+    https://github.com/nerolis-lab/nerolis-lab
+    (Apache License 2.0 全文は vendor/LICENSE-tesseract.js.md と同一の Apache-2.0)
+  - data/pokemon.js の日本語の種族名: PokeAPI (BSD-3-Clause)
+    https://github.com/PokeAPI/pokeapi
+  - vendor/ の文字認識部品と学習データ: Tesseract.js (Apache License 2.0)
+    https://github.com/naptha/tesseract.js (vendor/README.txt・vendor/LICENSE-tesseract.js.md)
 
 ----------------------------------------------------------------
 

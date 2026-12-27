@@ -9,13 +9,14 @@
 - 画像は端末の外へ送りません。文字の認識はブラウザの中で行います。
 - 一度開くと必要なファイルを端末に保存するので、次からは通信なしでも読み取りから CSV のコピーまで使えます。
 - 取り込んだ個体は、ホーム画面に追加したアプリの中の「BOX」(2つ、各300匹まで)に残せます。端末の localStorage だけに保存します。スクショそのものは保存せず、ポケモンと食材の絵の部分だけを端末の中(IndexedDB)に保存します。外へは送りません。ブラウザで開いたときは使えません。大事なBOXはCSVで保存してください。
-- 5のBOXの「CSVを読み込む」から、このアプリが出したCSVと、個体値計算機のボックスのエクスポート(CSV・TSV)を、そのBOXへ直接追加できます。日本語名の辞書にない値のある個体もBOXに入り、オレンジ枠の行を1匹ずつ直せます。
+- 「BOX」タブのメニュー(⋮)の「CSVを読み込む」から、このアプリが出したCSVと、個体値計算機のボックスのエクスポート(CSV・TSV)を、そのBOXへ直接追加できます。日本語名の辞書にない値のある個体もBOXに入り、オレンジ枠の行を1匹ずつ直せます。
 - ボックスへ直接は書き込めません。CSV をコピーして、ツールのインポート画面に貼り付けてください。
 
 ## 利用について
 
+- このアプリの作者が書いたコードは MIT License です(詳しくは `LICENSE` を参照)。
 - ポケモンスリープおよび関連する権利は、それぞれの権利者に帰属します。
-- 同梱の Tesseract.js などは、それぞれのライセンス(`vendor/` 内)に従います(下の表を参照)。
+- 同梱の Tesseract.js や第三者データは、それぞれのライセンス(`THIRD-PARTY-LICENSES.txt`・`vendor/` 内)に従います(下の表を参照)。
 
 ## 開発
 
@@ -32,13 +33,13 @@
 | 対象 | 出どころ | ライセンス |
 | --- | --- | --- |
 | `data/pokemon.js` の種族・食材・タイプ(タイプはポケモンのきのみのタイプ) | [nerolis-lab](https://github.com/nerolis-lab/nerolis-lab) | Apache-2.0 |
-| `data/pokemon.js` のモンメン・エルフーン(取り込み元に無かったので手で足した。ファイルの先頭に記録) | [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool) の src/data/pokemon.json(コミット 810edfaa) | MIT(全文と著作権表示は `THIRD-PARTY-LICENSES.txt`) |
+| `data/pokemon.js` の一部種族(モンメン・エルフーン・ガーディ(ヒスイ)・ウインディ(ヒスイ)・リオル(ホリデー)・ユキハミ・モスノウ。取り込み元に無かったので手で足した。ファイルの先頭に記録) | [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool) の src/data/pokemon.json | MIT(全文と著作権表示は `THIRD-PARTY-LICENSES.txt`) |
 | `data/pokemon.js` の日本語の種族名 | [PokeAPI](https://github.com/PokeAPI/pokeapi) | BSD-3-Clause |
 | `data/pokeicons.js`(BOX の色の四角アイコン。`tools/build_pokeicons.js` で作る) | [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool) の PokemonIconData.ts | MIT(全文と著作権表示は `THIRD-PARTY-LICENSES.txt`) |
 | `data/skills.js`(種族ごとのメインスキル名。`tools/build_skills.js` で作る。取得元のコミットはファイルの先頭に記録) | [nitoyon/pokesleep-tool](https://github.com/nitoyon/pokesleep-tool) の src/data/pokemon.json と src/i18n/ja/skills.json | MIT(全文と著作権表示は `THIRD-PARTY-LICENSES.txt`) |
 | `vendor/` | [Tesseract.js](https://github.com/naptha/tesseract.js) と学習データ | Apache-2.0(`vendor/README.txt`) |
 
-個体値計算機のリポジトリには LICENSE が見当たらないため、コードとデータはコピーしていません。ただし姿違いの種族名の表記は、取り込みに必要なので個体値計算機が受け付ける表記に合わせています。
+上の表のとおり、色の四角アイコン・メインスキル名・一部種族のデータは `nitoyon/pokesleep-tool` の MIT License のもとで取り込んでいます(全文と著作権表示は `THIRD-PARTY-LICENSES.txt`)。姿違いの種族名の表記も、取り込みに必要なので個体値計算機が受け付ける表記に合わせています。
 
 `data/icons.js` の食材アイコンと `icons/` のアプリアイコンは、ゲームの画像を使わず図形で描いたものです。
 
