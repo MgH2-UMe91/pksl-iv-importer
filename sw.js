@@ -6,7 +6,7 @@
 //   (新しい vendor のキャッシュを作り、古い vendor のキャッシュは消える。このときは取り直す)
 // - 一覧にないファイル(tests/ など)と別サイトへの通信には関わらない
 // ファイルを増やしたら、下の一覧を直して VERSION を上げること。vendor/ を入れ替えたら VENDOR_VERSION も上げること
-const VERSION = '70';
+const VERSION = '71';
 const PREFIX = 'iv-importer-';
 const CACHE = PREFIX + VERSION;
 const VENDOR_VERSION = '1';        // vendor/ の中身を変えたら上げる
@@ -17,7 +17,7 @@ const NET_WAIT_MS = 4000;
 const APP_FILES = [
   'index.html', 'manifest.webmanifest',
   'css/style.css',
-  'js/match.js', 'js/csv.js', 'js/reader.js', 'js/theme.js', 'js/appmenu.js', 'js/install.js', 'js/import.js', 'js/picstore.js', 'js/box.js', 'js/boxui.js', 'js/app.js',
+  'js/theme-init.js', 'js/match.js', 'js/csv.js', 'js/reader.js', 'js/theme.js', 'js/appmenu.js', 'js/install.js', 'js/import.js', 'js/picstore.js', 'js/box.js', 'js/boxui.js', 'js/app.js',
   'data/pokemon.js', 'data/dict.js', 'data/icons.js', 'data/pokeicons.js', 'data/skills.js', 'data/ingcolor.js', 'data/berryfeat.js', 'data/evolution.js', 'THIRD-PARTY-LICENSES.txt',
   'icons/icon.svg', 'icons/icon-32.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png', 'icons/icon-512.png',
 ];

@@ -121,7 +121,7 @@ const BoxUi = (() => {
 
   // 色の四角アイコン(data/pokeicons.js)。色違いは色違い用の色。データにない種族は灰色の四角
   function iconSvg(name, shiny, size = 32) {
-    const d = POKE_ICONS[name];
+    const d = Object.hasOwn(POKE_ICONS, name) ? POKE_ICONS[name] : null;
     if (!d) return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" aria-hidden="true"><rect width="${size}" height="${size}" fill="#bbbbbb"/></svg>`;
     const pal = shiny ? d[1] : d[0];
     const f = (v) => (v * size).toFixed(1);
@@ -133,9 +133,10 @@ const BoxUi = (() => {
     const isSel = !selectMode && selected === i;
     const cls = `cell${flag ? ' flag' : ''}${isSel ? ' sel' : ''}${selectMode && picked.has(i) ? ' chk' : ''}`;
     const src = typeof PicStore !== 'undefined' ? PicStore.pokeSrc(a[1], a[7] === 1) : null;
-    const pic = src ? `<img class="c-img" src="${src}" alt="" width="32" height="32" loading="lazy" decoding="async">` : iconSvg(a[1], a[7] === 1);
+    const pic = src ? `<img class="c-img" src="${esc(src)}" alt="" width="32" height="32" loading="lazy" decoding="async">` : iconSvg(a[1], a[7] === 1);
+    const lv = Number.isFinite(a[2]) ? a[2] : '?';
     // 上から: Lv / 色の四角アイコン(またはスクショ絵) / ニックネーム(なければ種族名)
-    return `<button type="button" class="${cls}" data-i="${i}" aria-label="${esc(label(a))}、Lv${a[2] ?? '?'}${a[7] === 1 ? '、色違い' : ''}"><span class="c-hd"><i>Lv.</i>${a[2] ?? '?'}</span><span class="c-ic">${pic}</span><span class="c-nm">${esc(a[0] || a[1] || '(未設定)')}</span><span class="c-k" aria-hidden="true">⋮</span></button>`;
+    return `<button type="button" class="${cls}" data-i="${i}" aria-label="${esc(label(a))}、Lv${esc(lv)}${a[7] === 1 ? '、色違い' : ''}"><span class="c-hd"><i>Lv.</i>${esc(lv)}</span><span class="c-ic">${pic}</span><span class="c-nm">${esc(a[0] || a[1] || '(未設定)')}</span><span class="c-k" aria-hidden="true">⋮</span></button>`;
   }
 
   function renderGrid() {

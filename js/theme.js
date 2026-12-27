@@ -1,6 +1,6 @@
 // 見た目(自動・ライト・ダーク)。選んだものは localStorage に覚え、html の data-theme に付ける
 // 自動のときは data-theme を付けず、端末の設定(prefers-color-scheme)に合わせる
-// 読み込み直後にちらつかないよう、同じ処理を index.html の head の先頭でも行っている(ここの KEY と同じ名前)
+// 読み込み直後にちらつかないよう、同じ処理を js/theme-init.js でも行っている(ここの KEY と同じ名前)
 'use strict';
 
 const Theme = (() => {

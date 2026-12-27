@@ -31,7 +31,10 @@ const Box = (() => {
     seed: false, base: null, // 銀種を使った後のサブスキルが、その個体のサブスキルとして保存される。戻したときは銀種のチェックなしから始める
     ...(a[11] === 1 ? { evoBranch: true } : {}),
   });
-  const valid = (a) => Array.isArray(a) && a.length >= 10 && Array.isArray(a[4]) && a[4].length === 3 && Array.isArray(a[6]) && a[6].length === 5;
+  const valid = (a) => Array.isArray(a) && a.length >= 10
+    && (a[2] === null || Number.isFinite(a[2]))
+    && (a[3] === null || a[3] === '' || Number.isFinite(a[3]))
+    && Array.isArray(a[4]) && a[4].length === 3 && Array.isArray(a[6]) && a[6].length === 5;
 
   function load(n) {
     try {
@@ -152,7 +155,7 @@ const Box = (() => {
     'おだやか': [SKILL, SPEED], 'おとなしい': [SKILL, ENERGY], 'しんちょう': [SKILL, ING], 'なまいき': [SKILL, EXP],
     'おくびょう': [EXP, SPEED], 'せっかち': [EXP, ENERGY], 'ようき': [EXP, ING], 'むじゃき': [EXP, SKILL],
   };
-  const natureEffect = (name) => (NATURE_FX[name] ? { up: NATURE_FX[name][0], down: NATURE_FX[name][1] } : null);
+  const natureEffect = (name) => (Object.hasOwn(NATURE_FX, name) ? { up: NATURE_FX[name][0], down: NATURE_FX[name][1] } : null);
 
   // 上のタブ(取込み / BOX)を覚える。使えない環境では、いつも取込みから始まる
   const TAB_KEY = 'iv-importer-tab';

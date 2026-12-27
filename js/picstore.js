@@ -6,6 +6,9 @@ const PicStore = (() => {
   const DB_NAME = 'iv-importer-pics';
   const STORE = 'pics';
   const MODE_KEY = 'iv-importer-pic-mode';
+  const DATA_IMG_RE = /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+  const isSafeImg = (v) => typeof v === 'string' && DATA_IMG_RE.test(v);
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const cache = new Map();
   let dbPromise = null;
 
@@ -58,7 +61,7 @@ const PicStore = (() => {
         req.onsuccess = () => {
           const cur = req.result;
           if (cur) {
-            if (typeof cur.key === 'string' && typeof cur.value === 'string') cache.set(cur.key, cur.value);
+            if (typeof cur.key === 'string' && isSafeImg(cur.value)) cache.set(cur.key, cur.value);
             cur.continue();
           } else {
             resolve(true);
@@ -71,22 +74,42 @@ const PicStore = (() => {
     });
   }
 
-  const get = (key) => cache.get(key) ?? null;
+  const get = (key) => {
+    const v = cache.get(key);
+    return isSafeImg(v) ? v : null;
+  };
 
   async function putMany(entries) {
     if (!entries || !entries.length) return true;
-    for (const [k, v] of entries) {
-      if (k && typeof v === 'string') cache.set(k, v);
-    }
+    const safe = entries.filter(([k, v]) => typeof k === 'string' && k && isSafeImg(v));
+    if (!safe.length) return true;
+    for (const [k, v] of safe) cache.set(k, v);
     const db = await openDb();
     if (!db) return false;
     return new Promise((resolve) => {
       try {
         const tx = db.transaction(STORE, 'readwrite');
         const st = tx.objectStore(STORE);
-        for (const [k, v] of entries) {
-          if (k && typeof v === 'string') st.put(v, k);
-        }
+        for (const [k, v] of safe) st.put(v, k);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => resolve(false);
+        tx.onabort = () => resolve(false);
+      } catch (e) {
+        resolve(false);
+      }
+    });
+  }
+
+  async function removeMany(keys) {
+    if (!keys || !keys.length) return true;
+    for (const k of keys) cache.delete(k);
+    const db = await openDb();
+    if (!db) return false;
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(STORE, 'readwrite');
+        const st = tx.objectStore(STORE);
+        for (const k of keys) st.delete(k);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => resolve(false);
         tx.onabort = () => resolve(false);
@@ -119,10 +142,10 @@ const PicStore = (() => {
     if (!name) return '';
     if (mode() === 'crop') {
       const src = get(`ing:${name}`);
-      if (src) return `<img class="ico-img" src="${src}" alt="" loading="lazy" decoding="async">`;
+      if (src) return `<img class="ico-img" src="${esc(src)}" alt="" loading="lazy" decoding="async">`;
     }
-    return typeof INGREDIENT_ICONS !== 'undefined' ? (INGREDIENT_ICONS[name] ?? '') : '';
+    return typeof INGREDIENT_ICONS !== 'undefined' && Object.hasOwn(INGREDIENT_ICONS, name) ? INGREDIENT_ICONS[name] : '';
   }
 
-  return { mode, setMode, init, get, putMany, clear, pokeSrc, ingHtml, _all: () => [...cache] };
+  return { MODE_KEY, mode, setMode, init, get, putMany, removeMany, clear, pokeSrc, ingHtml, _all: () => [...cache] };
 })();

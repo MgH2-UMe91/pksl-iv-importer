@@ -745,3 +745,5 @@ if (typeof PicStore !== 'undefined') {
 if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
+// tests/test.js が CSP 下で eval を使わずに参照するための窓口
+window._appTest = { state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies };

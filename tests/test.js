@@ -305,6 +305,8 @@ eq('両方に入らないこともある', Box.plan(100, [250, 280]).map((x) => 
   eq('名前も一緒に保存される', Box.load(n).name, 'てすと');
   localStorage.setItem(Box.key(n), '{こわれた');
   eq('壊れた保存は空として読む', Box.load(n), { name: '', rows: [], broken: true });
+  localStorage.setItem(Box.key(n), JSON.stringify({ v: 1, name: '', rows: [['a', 'ピカチュウ', '30"><img src=x>', 1, ['', '', ''], 'ようき', ['', '', '', '', ''], 0, 0, 0]] }));
+  eq('レベルが数値でない壊れた行は弾く', Box.load(n), { name: '', rows: [], broken: true });
   localStorage.removeItem(Box.key(n));
   eq('何もなければ空', Box.load(n), { name: '', rows: [], broken: false });
 }
@@ -407,32 +409,40 @@ eq('両方に入らないこともある', Box.plan(100, [250, 280]).map((x) => 
   eq('箱を1つ消すと、その個体だけが減る', (() => { const r = Box.removeAt(rows, 3); return [r.length, r[3][0], rows.length]; })(), [89, 'n4', 90]);
   eq('範囲外の削除は何も消さない', Box.removeAt(rows, 999).length, 90);
 
-  localStorage.removeItem(Box.TAB_KEY);
-  eq('タブを覚えていなければ取込み', Box.loadTab(), 'import');
-  Box.saveTab('box');
-  eq('選んだタブを覚える(BOX)', Box.loadTab(), 'box');
-  Box.saveTab('import');
-  eq('選んだタブを覚える(取込み)', Box.loadTab(), 'import');
-  localStorage.setItem(Box.TAB_KEY, 'へんな値');
-  eq('覚えている値が壊れていれば取込み', Box.loadTab(), 'import');
-  localStorage.removeItem(Box.TAB_KEY);
+  const prevTab = localStorage.getItem(Box.TAB_KEY);
+  try {
+    localStorage.removeItem(Box.TAB_KEY);
+    eq('タブを覚えていなければ取込み', Box.loadTab(), 'import');
+    Box.saveTab('box');
+    eq('選んだタブを覚える(BOX)', Box.loadTab(), 'box');
+    Box.saveTab('import');
+    eq('選んだタブを覚える(取込み)', Box.loadTab(), 'import');
+    localStorage.setItem(Box.TAB_KEY, 'へんな値');
+    eq('覚えている値が壊れていれば取込み', Box.loadTab(), 'import');
+  } finally {
+    if (prevTab === null) localStorage.removeItem(Box.TAB_KEY); else localStorage.setItem(Box.TAB_KEY, prevTab);
+  }
 }
 
 // 見た目(自動・ライト・ダーク)
 {
-  localStorage.removeItem(Theme.KEY);
-  eq('覚えていなければ自動', Theme.load(), 'auto');
-  eq('ライトを覚える', (Theme.save('light'), Theme.load()), 'light');
-  eq('ダークを覚える', (Theme.save('dark'), Theme.load()), 'dark');
-  eq('自動に戻すと覚えている値を消す', (Theme.save('auto'), [Theme.load(), localStorage.getItem(Theme.KEY)]), ['auto', null]);
-  localStorage.setItem(Theme.KEY, 'へんな値');
-  eq('覚えている値が壊れていれば自動', Theme.load(), 'auto');
-  const root = document.createElement('html');
-  Theme.apply('light', root); eq('ライトは data-theme に付く', root.dataset.theme, 'light');
-  Theme.apply('dark', root); eq('ダークは data-theme に付く', root.dataset.theme, 'dark');
-  Theme.apply('auto', root); eq('自動は data-theme を外す(端末の設定に合わせる)', root.dataset.theme, undefined);
-  eq('3つの選択肢', [Theme.MODES, Theme.MODES.map((m) => Theme.LABELS[m])], [['auto', 'light', 'dark'], ['自動', 'ライト', 'ダーク']]);
-  localStorage.removeItem(Theme.KEY);
+  const prevTheme = localStorage.getItem(Theme.KEY);
+  try {
+    localStorage.removeItem(Theme.KEY);
+    eq('覚えていなければ自動', Theme.load(), 'auto');
+    eq('ライトを覚える', (Theme.save('light'), Theme.load()), 'light');
+    eq('ダークを覚える', (Theme.save('dark'), Theme.load()), 'dark');
+    eq('自動に戻すと覚えている値を消す', (Theme.save('auto'), [Theme.load(), localStorage.getItem(Theme.KEY)]), ['auto', null]);
+    localStorage.setItem(Theme.KEY, 'へんな値');
+    eq('覚えている値が壊れていれば自動', Theme.load(), 'auto');
+    const root = document.createElement('html');
+    Theme.apply('light', root); eq('ライトは data-theme に付く', root.dataset.theme, 'light');
+    Theme.apply('dark', root); eq('ダークは data-theme に付く', root.dataset.theme, 'dark');
+    Theme.apply('auto', root); eq('自動は data-theme を外す(端末の設定に合わせる)', root.dataset.theme, undefined);
+    eq('3つの選択肢', [Theme.MODES, Theme.MODES.map((m) => Theme.LABELS[m])], [['auto', 'light', 'dark'], ['自動', 'ライト', 'ダーク']]);
+  } finally {
+    if (prevTheme === null) localStorage.removeItem(Theme.KEY); else localStorage.setItem(Theme.KEY, prevTheme);
+  }
 }
 
 // 箱の表示・複数選択・移動・一括編集・まとめて削除
@@ -751,7 +761,7 @@ async function appEvolveTests() {
   f.src = '../index.html';
   document.body.append(f);
   await new Promise((ok) => { f.onload = ok; });
-  const g = f.contentWindow.eval('({ state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies })');
+  const g = f.contentWindow._appTest;
   const add = (name, skillLevel) => {
     const row = g.newRow();
     g.applyReading(row, { name, nature: 'ようき', sub: ['', '', '', '', ''], subColor: [], level: 60, skillName: '', skillLevel, clues: { amount: [null, null], s21: null, s31: null, s32: null, color: [null, null], sprite: [], berry: null }, icon: '', warnings: [] });
@@ -863,10 +873,12 @@ async function loadTests() {
   }
   // app.js と data/*.js と js/*.js のトップレベルの名前(行頭の const/let/var/function/class)が、ファイルをまたいで重複しないこと
   const top = new Map();
-  for (const f of ['../js/app.js', ...['berryfeat', 'dict', 'evolution', 'icons', 'ingcolor', 'pokeicons', 'pokemon', 'skills'].map((n) => `../data/${n}.js`), ...['appmenu', 'box', 'boxui', 'csv', 'import', 'install', 'match', 'picstore', 'reader', 'theme'].map((n) => `../js/${n}.js`)]) {
+  for (const f of ['../js/app.js', ...['berryfeat', 'dict', 'evolution', 'icons', 'ingcolor', 'pokeicons', 'pokemon', 'skills'].map((n) => `../data/${n}.js`), ...['appmenu', 'box', 'boxui', 'csv', 'import', 'install', 'match', 'picstore', 'reader', 'theme', 'theme-init'].map((n) => `../js/${n}.js`)]) {
     for (const m of (await txt(f)).matchAll(/^(?:async function|function|const|let|var|class) (\w+)/gm)) top.set(m[1], [...(top.get(m[1]) ?? []), f]);
   }
   eq('トップレベルの名前がファイルをまたいで重複しない', [...top].filter(([, fs]) => fs.length > 1), []);
+  eq('index.html に CSP があり直書きの script がない', /http-equiv="Content-Security-Policy"/.test(htmlT) && !/<script(?:\s[^>]*)?>(?!\s*<\/script>)[\s\S]*?<\/script>/i.test(htmlT), true);
+  eq('sw.js の APP_FILES に js/theme-init.js がある', swT.includes("'js/theme-init.js'"), true);
   eq('成功の知らせに警告の色を付けない', /\.sel-bar \.box-warn\.ok \{ color: var\(--text\)/.test(cssT), true);
   eq('帯の右上に「アプリにする」ボタンがある(最初は隠し、ブラウザのときだけ出す)', /<button id="install-btn"[^>]*hidden[^>]*>[\s\S]*?アプリにする/.test(htmlT) && /g\('install-btn'\)\.hidden = Install\.standalone\(\)/.test(amT), true);
   eq('⋮メニューの項目名が「アプリにする」になっている', /<button id="install-open"[^>]*>アプリにする<\/button>/.test(htmlT), true);
@@ -924,21 +936,38 @@ async function loadTests() {
   eq('スキルレベルの上限: 一覧にないスキル(6になる)は、6 と確かめたものだけ', [...new Set(POKEMON.filter((p) => Import.maxSkillLevel(p.name) === 6).map((p) => MAIN_SKILLS[p.name]))].sort(), SKILL_MAX6);
   // 進化とスキルレベル(js/app.js の画面の部品を使う処理。別の枠で本体を開いて確かめる)
   await appEvolveTests();
-  // ポケモンと食材の絵の出し分け
+  // ポケモンと食材の絵の出し分け(本番の絵を clear() で消さず、テスト用の対象キーだけ退避・復元する)
   {
-    const prevMode = PicStore.mode();
+    const prevModeRaw = localStorage.getItem(PicStore.MODE_KEY);
     await PicStore.init();
-    const saved = PicStore._all(); // 同じ場所で開いたアプリの絵を消さないよう、終わりに戻す
-    await PicStore.clear();
-    await PicStore.putMany([['poke:ピカチュウ:0', 'data:image/png;base64,AA'], ['poke:ピカチュウ:1', 'data:image/png;base64,BB'], ['ing:あまいミツ', 'data:image/png;base64,CC']]);
-    PicStore.setMode('icon');
-    eq('イラスト表示では切り抜きを出さない', [PicStore.pokeSrc('ピカチュウ', false), PicStore.ingHtml('あまいミツ').startsWith('<svg')], [null, true]);
-    PicStore.setMode('crop');
-    eq('スクショ表示: 通常・色違い・未登録の出し分け', [PicStore.pokeSrc('ピカチュウ', false), PicStore.pokeSrc('ピカチュウ', true), PicStore.pokeSrc('フシギダネ', false)], ['data:image/png;base64,AA', 'data:image/png;base64,BB', null]);
-    eq('スクショ表示: 食材のある・なしの出し分け', [PicStore.ingHtml('あまいミツ').includes('data:image/png;base64,CC'), PicStore.ingHtml('とくせんリンゴ').startsWith('<svg')], [true, true]);
-    await PicStore.clear();
-    await PicStore.putMany(saved);
-    PicStore.setMode(prevMode);
+    const keys = ['poke:__test_pikachu__:0', 'poke:__test_pikachu__:1', 'ing:あまいミツ', 'ing:とくせんリンゴ', 'poke:__test_bad__:0', 'ing:__test_bad__'];
+    const prevEntries = new Map(keys.map((k) => [k, PicStore.get(k)]));
+    try {
+      await PicStore.removeMany(['ing:とくせんリンゴ']);
+      await PicStore.putMany([
+        ['poke:__test_pikachu__:0', 'data:image/png;base64,AA'],
+        ['poke:__test_pikachu__:1', 'data:image/png;base64,BB'],
+        ['ing:あまいミツ', 'data:image/png;base64,CC'],
+        ['poke:__test_bad__:0', 'data:image/png;base64,AA" onerror="alert(1)'],
+        ['ing:__test_bad__', 'javascript:alert(1)'],
+      ]);
+      PicStore.setMode('icon');
+      eq('イラスト表示では切り抜きを出さない', [PicStore.pokeSrc('__test_pikachu__', false), PicStore.ingHtml('あまいミツ').startsWith('<svg')], [null, true]);
+      PicStore.setMode('crop');
+      eq('スクショ表示: 通常・色違い・未登録の出し分け', [PicStore.pokeSrc('__test_pikachu__', false), PicStore.pokeSrc('__test_pikachu__', true), PicStore.pokeSrc('__test_unregistered__', false)], ['data:image/png;base64,AA', 'data:image/png;base64,BB', null]);
+      eq('スクショ表示: 食材のある・なしの出し分け', [PicStore.ingHtml('あまいミツ').includes('data:image/png;base64,CC'), PicStore.ingHtml('とくせんリンゴ').startsWith('<svg')], [true, true]);
+      eq('不正なデータURLは保存・表示しない', [PicStore.pokeSrc('__test_bad__', false), PicStore.ingHtml('__test_bad__'), PicStore.ingHtml('toString')], [null, '', '']);
+    } finally {
+      const restore = [];
+      const remove = [];
+      for (const [k, v] of prevEntries) {
+        if (v === null) remove.push(k);
+        else restore.push([k, v]);
+      }
+      if (restore.length) await PicStore.putMany(restore);
+      if (remove.length) await PicStore.removeMany(remove);
+      if (prevModeRaw === null) localStorage.removeItem(PicStore.MODE_KEY); else localStorage.setItem(PicStore.MODE_KEY, prevModeRaw);
+    }
   }
   eq('版: sw.js・index.html・style.css・appmenu.js が同じ番号', new Set(vs).size === 1 && !!vs[0], true);
 }
