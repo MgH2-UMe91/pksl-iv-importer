@@ -63,12 +63,14 @@
 <main>
 <div id="pane-import" role="tabpanel" aria-labelledby="tab-import">
   <section>
-    <h2>1. スクショを選ぶ</h2>
+    <div class="h2row">
+      <div class="h2-with-info"><h2>1. スクショを選ぶ</h2><button id="pick-tip-btn" type="button" class="info" aria-expanded="false" aria-controls="pick-tip" aria-label="スクショの注意点">i</button></div>
+    </div>
+    <p id="pick-tip" class="tip" hidden>加工や縮小をしていない元のスクショほど、読み取りの精度が上がります。LINEやXなどを通した画像は縮小されていることがあります。</p>
     <div class="actions">
       <label class="button primary">画像を選ぶ<input id="files" type="file" accept="image/*" multiple hidden></label>
       <button id="add" type="button">手入力で1匹追加</button>
     </div>
-    <p class="note">加工や縮小をしていない元のスクショほど、読み取りの精度が上がります。LINEやXなどを通した画像は縮小されていることがあります。</p>
     <p id="progress" class="note" role="status"></p>
   </section>
 

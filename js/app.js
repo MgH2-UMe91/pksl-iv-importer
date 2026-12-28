@@ -194,6 +194,25 @@ const SUB_SHORT = {
 };
 const shortSub = (s) => SUB_SHORT[s] || s;
 
+// サマリーカード用の性格補正1文字略称
+const NATURE_STAT_SHORT = {
+  'おてつだいスピード': '速',
+  '食材おてつだい確率': '食',
+  'メインスキル発生確率': 'ス',
+  'EXP獲得量': 'E',
+  'げんき回復量': '元',
+};
+function natureFxShort(nature) {
+  const fx = typeof Box !== 'undefined' ? Box.natureEffect(nature) : null;
+  if (!fx) return null;
+  return { up: NATURE_STAT_SHORT[fx.up] || fx.up, down: NATURE_STAT_SHORT[fx.down] || fx.down };
+}
+function natureFxShortHtml(nature) {
+  const fx = natureFxShort(nature);
+  if (!fx) return '';
+  return `<span class="rc-fx"><span class="fx-up">${esc(fx.up)}↑</span><span class="fx-down">${esc(fx.down)}↓</span></span>`;
+}
+
 function subColorClass(s) {
   if (SUBSKILL_COLORS.gold.includes(s)) return 'gold';
   if (SUBSKILL_COLORS.blue.includes(s)) return 'blue';
@@ -242,24 +261,28 @@ function rowCardHtml(row, errors) {
     return `<span class="${cls}">${esc(shortSub(s))}</span>`;
   }).filter(Boolean).join('');
   const natChip = `<span class="rc-nat-chip${row.low.has('nature') || !row.nature ? ' low' : ''}">${row.nature ? esc(row.nature) : '(性格なし)'}</span>`;
+  const natFx = natureFxShortHtml(row.nature);
   return `
-    <div class="rc-left"><div class="rc-thumb">${cardThumbHtml(row)}</div>${natChip}</div>
-    <div class="rc-main">
-      <div class="rc-l1">
-        <b class="${row.species ? '' : 'rc-miss'}">${row.species ? esc(row.species) : '(種族未選択)'}</b>
-        ${row.nickname ? `<span class="rc-nick">${esc(row.nickname)}</span>` : ''}
-        <span class="rc-lv${lvLow || Number.isNaN(row.level) ? ' low' : ''}">${lvTxt}</span>
-        ${need ? '<span class="rc-pill">要確認</span>' : ''}
+    <div class="rc-top">
+      <div class="rc-thumb">${cardThumbHtml(row)}</div>
+      <div class="rc-main">
+        <div class="rc-l1">
+          <b class="${row.species ? '' : 'rc-miss'}">${row.species ? esc(row.species) : '(種族未選択)'}</b>
+          ${row.nickname ? `<span class="rc-nick">${esc(row.nickname)}</span>` : ''}
+          <span class="rc-lv${lvLow || Number.isNaN(row.level) ? ' low' : ''}">${lvTxt}</span>
+          ${need ? '<span class="rc-pill">要確認</span>' : ''}
+          <span class="rc-chev" aria-hidden="true">›</span>
+        </div>
+        <div class="rc-l2">
+          <span class="rc-ings${row.low.has('ing') ? ' low' : ''}">${row.ing.map((g) => (g ? `<span class="ico xs">${ingHtml(g)}</span>` : '<span class="ico xs none">−</span>')).join('')}</span>
+          ${skTxt ? `<span class="rc-sk${skInfo.state === 'mismatch' ? ' low' : ''}">${esc(skTxt)}</span>` : ''}
+          ${badges.length ? `<span class="rc-badges">${esc(badges.join('・'))}</span>` : ''}
+        </div>
+        <div class="rc-nat-row">${natChip}${natFx}</div>
       </div>
-      <div class="rc-l2">
-        <span class="rc-ings${row.low.has('ing') ? ' low' : ''}">${row.ing.map((g) => (g ? `<span class="ico xs">${ingHtml(g)}</span>` : '<span class="ico xs none">−</span>')).join('')}</span>
-        ${skTxt ? `<span class="rc-sk${skInfo.state === 'mismatch' ? ' low' : ''}">${esc(skTxt)}</span>` : ''}
-        ${badges.length ? `<span class="rc-badges">${esc(badges.join('・'))}</span>` : ''}
-      </div>
-      ${tags ? `<div class="rc-tags">${tags}</div>` : ''}
-      ${errors.length ? `<p class="rc-err">${esc(errors[0])}</p>` : ''}
     </div>
-    <span class="rc-chev" aria-hidden="true">›</span>`;
+    ${tags ? `<div class="rc-tags">${tags}</div>` : ''}
+    ${errors.length ? `<p class="rc-err">${esc(errors[0])}</p>` : ''}`;
 }
 
 // 取込み画面の編集モーダルの中身(BOX編集モーダルと同じコンパクト配置)
@@ -836,6 +859,7 @@ function init() {
     tip.hidden = !open;
     $(btnId).setAttribute('aria-expanded', String(open));
   });
+  bindTip('pick-tip-btn', 'pick-tip');
   bindTip('seed-tip-btn', 'seed-tip');
   bindTip('list-tip-btn', 'list-tip');
 
@@ -964,4 +988,4 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 // tests/test.js が CSP 下で eval を使わずに参照するための窓口
-window._appTest = { state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies, openImportModal, closeImportModal, shortSub, cardThumbHtml, PicStore };
+window._appTest = { state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies, openImportModal, closeImportModal, shortSub, natureFxShort, cardThumbHtml, PicStore };

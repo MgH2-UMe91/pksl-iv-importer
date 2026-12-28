@@ -821,6 +821,8 @@ async function appEvolveTests() {
   g.closeImportModal();
   eq('確認画面: #rows にはサマリーカードが匹数分並ぶ', f.contentDocument.querySelectorAll('#rows .row-card').length, g.state.rows.length);
   eq('サブスキル略称: 食材は食、リサーチEXPはリサボなど全17種', ['おてつだいスピードM', '食材確率アップS', '最大所持数アップM', 'スキル確率アップM', 'きのみの数S', 'おてつだいボーナス', '睡眠EXPボーナス', 'ゆめのかけらボーナス', 'リサーチEXPボーナス', 'スキルレベルアップS', 'スキルレベルアップM'].map(g.shortSub), ['おてスピM', '食S', '所持M', 'スキ確M', 'きのみS', 'おてボ', '睡眠EXP', 'ゆめボ', 'リサボ', 'スキレベS', 'スキレベM']);
+  eq('性格補正の略称: れいせい=食↑E↓、いじっぱり=速↑食↓、おだやか=ス↑速↓、わんぱく=元↑食↓、無補正=null', ['れいせい', 'いじっぱり', 'おだやか', 'わんぱく', 'がんばりや'].map(g.natureFxShort), [{ up: '食', down: 'E' }, { up: '速', down: '食' }, { up: 'ス', down: '速' }, { up: '元', down: '食' }, null]);
+  eq('1. スクショを選ぶの説明は i ボタンで開閉できる', [f.contentDocument.getElementById('pick-tip').hidden, (f.contentDocument.getElementById('pick-tip-btn').click(), f.contentDocument.getElementById('pick-tip').hidden)], [true, false]);
   f.contentDocument.querySelector('#rows .row-card').click();
   eq('カードをタップすると取込み編集モーダルが開く', f.contentDocument.getElementById('import-sheet').hasAttribute('open'), true);
   g.closeImportModal();
