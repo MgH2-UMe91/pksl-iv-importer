@@ -18,8 +18,8 @@
   --gold-line: #c19255;
   --blue: #d3e9f7;
   --blue-line: #5e7da0;
-  --low-line: #a65c00;
-  --low-text: #a65c00;
+  --low-line: #ef6c00;
+  --low-text: #d85600;
   --error: #c9382e;
   --lv-color: #4caf50;
   --footer-bg: #ff7766;
@@ -797,14 +797,14 @@ dialog.sheet-modal #import-sheet-prev, dialog.sheet-modal #import-sheet-next { m
   background: var(--low-line); color: #fff; line-height: 1.5;
 }
 .row-card.has-err .rc-pill { background: var(--error); }
-.rc-l2 { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 0.74rem; color: var(--muted); line-height: 1.25; }
+.rc-l2 { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 5px; font-size: 0.72rem; color: var(--muted); line-height: 1.25; }
 .rc-ings { display: inline-flex; align-items: center; gap: 2px; padding: 1px; border-radius: 5px; }
 .rc-ings.low { outline: 1.5px solid var(--low-line); }
 .rc-ings .ico.xs { width: 18px; height: 18px; padding: 1px; }
 .rc-ings .ico.xs img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; }
-.rc-badges { font-size: 0.72rem; color: var(--muted); }
-.rc-nat-row { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 1px; }
-.rc-fx { font-size: 0.72rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.rc-nat-pair { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
+.rc-fx { font-size: 0.7rem; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.rc-sk { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .rc-tags { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 3px; }
 .rc-tag {
   font-size: 0.66rem; line-height: 1.3; padding: 1px 2px; border-radius: 4px;

@@ -248,12 +248,6 @@ function rowCardHtml(row, errors) {
     ? (Match.versatileOf(row.versatile) || 'メインスキル未選択')
     : (skInfo.state === 'ok' || skInfo.state === 'mismatch' ? skInfo.name : '');
   const skTxt = skName ? `${skName}${row.skillLevel !== '' ? ` Lv.${row.skillLevel}` : ''}` : (row.skillLevel !== '' ? `スキルLv.${row.skillLevel}` : '');
-  const badges = [
-    row.shiny ? '✨色違い' : '',
-    row.mint ? 'ミント' : '',
-    row.seed ? '銀種' : '',
-    row.ribbon ? RIBBON_LABELS[row.ribbon] : '',
-  ].filter(Boolean);
   const need = rowNeedsAttention(row, errors);
   const tags = row.sub.map((s, i) => {
     if (!s) return '';
@@ -275,10 +269,9 @@ function rowCardHtml(row, errors) {
         </div>
         <div class="rc-l2">
           <span class="rc-ings${row.low.has('ing') ? ' low' : ''}">${row.ing.map((g) => (g ? `<span class="ico xs">${ingHtml(g)}</span>` : '<span class="ico xs none">−</span>')).join('')}</span>
+          <span class="rc-nat-pair">${natChip}${natFx}</span>
           ${skTxt ? `<span class="rc-sk${skInfo.state === 'mismatch' ? ' low' : ''}">${esc(skTxt)}</span>` : ''}
-          ${badges.length ? `<span class="rc-badges">${esc(badges.join('・'))}</span>` : ''}
         </div>
-        <div class="rc-nat-row">${natChip}${natFx}</div>
       </div>
     </div>
     ${tags ? `<div class="rc-tags">${tags}</div>` : ''}
