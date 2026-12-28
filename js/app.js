@@ -249,11 +249,13 @@ function rowCardHtml(row, errors) {
     : (skInfo.state === 'ok' || skInfo.state === 'mismatch' ? skInfo.name : '');
   const skTxt = skName ? `${skName}${row.skillLevel !== '' ? ` Lv.${row.skillLevel}` : ''}` : (row.skillLevel !== '' ? `スキルLv.${row.skillLevel}` : '');
   const need = rowNeedsAttention(row, errors);
-  const tags = row.sub.map((s, i) => {
-    if (!s) return '';
+  // 5つの枠は Lv10/25/50/75/100 の順。途中が空でも後ろを詰めず、空いた枠を残す(末尾の空きは出さない)
+  const lastSub = row.sub.reduce((n, s, i) => (s ? i : n), -1);
+  const tags = row.sub.slice(0, lastSub + 1).map((s, i) => {
+    if (!s) return '<span class="rc-tag empty" aria-hidden="true"></span>';
     const cls = `rc-tag ${subColorClass(s)}${row.low.has(`sub${i}`) ? ' low' : ''}`;
     return `<span class="${cls}">${esc(shortSub(s))}</span>`;
-  }).filter(Boolean).join('');
+  }).join('');
   const natChip = `<span class="rc-nat-chip${row.low.has('nature') || !row.nature ? ' low' : ''}">${row.nature ? esc(row.nature) : '(性格なし)'}</span>`;
   const natFx = natureFxShortHtml(row.nature);
   return `
@@ -265,7 +267,6 @@ function rowCardHtml(row, errors) {
           ${row.nickname ? `<span class="rc-nick">${esc(row.nickname)}</span>` : ''}
           <span class="rc-lv${lvLow || Number.isNaN(row.level) ? ' low' : ''}">${lvTxt}</span>
           ${need ? '<span class="rc-pill">要確認</span>' : ''}
-          <span class="rc-chev" aria-hidden="true">›</span>
         </div>
         <div class="rc-l2">
           <span class="rc-ings${row.low.has('ing') ? ' low' : ''}">${row.ing.map((g) => (g ? `<span class="ico xs">${ingHtml(g)}</span>` : '<span class="ico xs none">−</span>')).join('')}</span>
@@ -273,6 +274,7 @@ function rowCardHtml(row, errors) {
           ${skTxt ? `<span class="rc-sk${skInfo.state === 'mismatch' ? ' low' : ''}">${esc(skTxt)}</span>` : ''}
         </div>
       </div>
+      <span class="rc-chev" aria-hidden="true">›</span>
     </div>
     ${tags ? `<div class="rc-tags">${tags}</div>` : ''}
     ${errors.length ? `<p class="rc-err">${esc(errors[0])}</p>` : ''}`;
