@@ -820,7 +820,7 @@ async function appEvolveTests() {
   // 確認画面のサマリーカードと編集モーダル
   g.closeImportModal();
   eq('確認画面: #rows にはサマリーカードが匹数分並ぶ', f.contentDocument.querySelectorAll('#rows .row-card').length, g.state.rows.length);
-  eq('サブスキル略称: 食材は食確、リサーチEXPはリサボなど全17種', ['おてつだいスピードM', '食材確率アップS', '最大所持数アップM', 'スキル確率アップM', 'きのみの数S', 'おてつだいボーナス', '睡眠EXPボーナス', 'ゆめのかけらボーナス', 'リサーチEXPボーナス'].map(g.shortSub), ['おてスピM', '食確S', '所持M', 'スキ確M', 'きのみS', 'おてボ', '睡眠EXP', 'ゆめボ', 'リサボ']);
+  eq('サブスキル略称: 食材は食、リサーチEXPはリサボなど全17種', ['おてつだいスピードM', '食材確率アップS', '最大所持数アップM', 'スキル確率アップM', 'きのみの数S', 'おてつだいボーナス', '睡眠EXPボーナス', 'ゆめのかけらボーナス', 'リサーチEXPボーナス'].map(g.shortSub), ['おてスピM', '食S', '所持M', 'スキ確M', 'きのみS', 'おてボ', '睡眠EXP', 'ゆめボ', 'リサボ']);
   f.contentDocument.querySelector('#rows .row-card').click();
   eq('カードをタップすると取込み編集モーダルが開く', f.contentDocument.getElementById('import-sheet').hasAttribute('open'), true);
   g.closeImportModal();
