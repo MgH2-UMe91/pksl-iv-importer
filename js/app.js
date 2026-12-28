@@ -9,6 +9,7 @@ const state = { rows: [], bulkLevel: null, bulkSkill: null, bulkSeed: false, bul
 
 // 3の一覧に入っていない行(BOX の編集欄で開いている1匹)。rowOf で見つけられるようにここに登録する
 const extraRows = new Map();
+let importModalId = null; // 取込み画面の編集モーダルで開いている行の id
 const rowEl = (row) => document.querySelector(`.row[data-id="${row.id}"]`);
 
 function newRow(image = null) {
@@ -181,40 +182,198 @@ function evolutionField(row) {
     </div>`;
 }
 
-// box が true のときは、BOX の編集欄用(元のスクショの欄、銀種のチェック、「この行を削除」を出さない)
-function rowHtml(row, box = false) {
-  const own = Match.ingredientsOf(row.species) ?? INGREDIENTS;
-  const thumb = row.image
-    ? `<a href="${row.image}" target="_blank" rel="noopener"><img src="${row.icon || row.image}" alt="元のスクショを開く"></a>`
-    : '<div class="empty">画像なし</div>';
+// サマリーカード用のサブスキル略称(全17種)
+const SUB_SHORT = {
+  'きのみの数S': 'きのみS', 'ゆめのかけらボーナス': 'ゆめボ', 'げんき回復ボーナス': 'げんボ',
+  'おてつだいボーナス': 'おてボ', 'リサーチEXPボーナス': 'リサボ', '睡眠EXPボーナス': '睡眠EXP',
+  'スキルレベルアップS': 'スキLvS', 'スキルレベルアップM': 'スキLvM',
+  'スキル確率アップS': 'スキ確S', 'スキル確率アップM': 'スキ確M',
+  'おてつだいスピードS': 'おてスピS', 'おてつだいスピードM': 'おてスピM',
+  '食材確率アップS': '食確S', '食材確率アップM': '食確M',
+  '最大所持数アップS': '所持S', '最大所持数アップM': '所持M', '最大所持数アップL': '所持L',
+};
+const shortSub = (s) => SUB_SHORT[s] || s;
+
+function subColorClass(s) {
+  if (SUBSKILL_COLORS.gold.includes(s)) return 'gold';
+  if (SUBSKILL_COLORS.blue.includes(s)) return 'blue';
+  return '';
+}
+
+function rowNeedsAttention(row, errors) {
+  if (errors.length > 0 || row.pending || row.evoBranch) return true;
+  if (Match.skillInfo(row.species, row.skillRead).state === 'mismatch') return true;
+  for (const k of row.low) {
+    if (k === 'level' && state.bulkLevel !== null) continue;
+    return true;
+  }
+  return false;
+}
+
+function cardThumbHtml(row) {
+  if (row.icon || row.image) return `<img src="${row.icon || row.image}" alt="">`;
+  if (typeof PicStore !== 'undefined' && row.species) return PicStore.monHtml(row.species, row.shiny, 44);
+  return '<span class="noimg">画像なし</span>';
+}
+
+// 3の一覧に出すコンパクトなサマリーカード(タップで編集モーダルを開く)
+function rowCardHtml(row, errors) {
+  const ingHtml = (g) => (typeof PicStore !== 'undefined' ? PicStore.ingHtml(g) : INGREDIENT_ICONS[g] ?? '');
+  const lvLow = row.low.has('level') && state.bulkLevel === null;
+  const lvTxt = Number.isNaN(row.level) ? 'Lv.?' : `Lv.${row.level}`;
+  const skInfo = Match.skillInfo(row.species, row.skillRead);
+  const skName = Match.isVersatile(row.species)
+    ? (Match.versatileOf(row.versatile) || 'メインスキル未選択')
+    : (skInfo.state === 'ok' || skInfo.state === 'mismatch' ? skInfo.name : '');
+  const skTxt = skName ? `${skName}${row.skillLevel !== '' ? ` Lv.${row.skillLevel}` : ''}` : (row.skillLevel !== '' ? `スキルLv.${row.skillLevel}` : '');
+  const badges = [
+    row.shiny ? '✨色違い' : '',
+    row.mint ? 'ミント' : '',
+    row.seed ? '銀種' : '',
+    row.ribbon ? RIBBON_LABELS[row.ribbon] : '',
+  ].filter(Boolean);
+  const need = rowNeedsAttention(row, errors);
+  const tags = row.sub.map((s, i) => {
+    if (!s) return '';
+    const cls = `rc-tag ${subColorClass(s)}${row.low.has(`sub${i}`) ? ' low' : ''}`;
+    return `<span class="${cls}">${esc(shortSub(s))}</span>`;
+  }).filter(Boolean).join('');
+  const natChip = `<span class="rc-nat-chip${row.low.has('nature') || !row.nature ? ' low' : ''}">${row.nature ? esc(row.nature) : '(性格なし)'}</span>`;
   return `
-    <div class="head${box ? ' nothumb' : ''}">
-      ${box ? '' : `<div class="thumb">${thumb}</div>`}
-      <div class="head-fields">
-        <div class="field" data-key="species"><span>ポケモン</span>
-          <input type="text" data-species value="${esc(row.species)}" placeholder="名前で検索" autocomplete="off">
-        </div>
-        ${evolutionField(row)}
-        <label class="field" data-key="nickname"><span>ニックネーム</span><input type="text" data-edit="nickname" value="${esc(row.nickname)}"></label>
+    <div class="rc-thumb">${cardThumbHtml(row)}</div>
+    <div class="rc-main">
+      <div class="rc-l1">
+        <b class="${row.species ? '' : 'rc-miss'}">${row.species ? esc(row.species) : '(種族未選択)'}</b>
+        ${row.nickname ? `<span class="rc-nick">${esc(row.nickname)}</span>` : ''}
+        <span class="rc-lv${lvLow || Number.isNaN(row.level) ? ' low' : ''}">${lvTxt}</span>
+        ${need ? '<span class="rc-pill">要確認</span>' : ''}
+      </div>
+      <div class="rc-l2">
+        <span class="rc-ings${row.low.has('ing') ? ' low' : ''}">${row.ing.map((g) => (g ? `<span class="ico xs">${ingHtml(g)}</span>` : '<span class="ico xs none">−</span>')).join('')}</span>
+        ${skTxt ? `<span class="rc-sk${skInfo.state === 'mismatch' ? ' low' : ''}">${esc(skTxt)}</span>` : ''}
+        ${badges.length ? `<span class="rc-badges">${esc(badges.join('・'))}</span>` : ''}
+      </div>
+      <div class="rc-tags">${tags}${natChip}</div>
+      ${errors.length ? `<p class="rc-err">${esc(errors[0])}</p>` : ''}
+    </div>
+    <span class="rc-chev" aria-hidden="true">›</span>`;
+}
+
+// 取込み画面の編集モーダルの中身(BOX編集モーダルと同じコンパクト配置)
+function rowHtml(row) {
+  const own = Match.ingredientsOf(row.species) ?? INGREDIENTS;
+  const lv = Number.isNaN(row.level) ? '' : row.level;
+  const branchNote = row.evoBranch
+    ? '<div class="evo-branch-note"><span>進化先が2つ以上あるため、そのままにしています。上の欄から選んでください。</span></div>'
+    : '';
+  return `
+    <div class="sheet-pair">
+      <div class="field" data-key="species"><span>ポケモン</span>
+        <input type="text" data-species value="${esc(row.species)}" placeholder="名前で検索" autocomplete="off">
+      </div>
+      <label class="field" data-key="nickname"><span>ニックネーム</span>
+        <input type="text" data-edit="nickname" value="${esc(row.nickname)}" placeholder="なし" autocomplete="off">
+      </label>
+    </div>
+    ${evolutionField(row)}${branchNote}
+    <div class="import-lv-nat">
+      <label class="field" data-key="level"><span>Lv</span><input type="number" data-edit="level" min="1" max="100" value="${lv}" inputmode="numeric"></label>
+      ${selectField('性格', 'nature', row.nature, NATURES)}
+    </div>
+    <div class="sheet-ing">${ingredientField(row, own)}</div>
+    <div class="sheet-sec">
+      <div class="skill-row">
+        <div class="field skill-name" data-key="skillName"><span>メインスキル</span><div class="sk-body" data-skill-name>${skillNameHtml(row)}</div></div>
+        <label class="field" data-key="skillLevel"><span>スキルLv</span><input type="number" data-edit="skillLevel" min="1" max="8" value="${row.skillLevel}" inputmode="numeric"></label>
+      </div>
+      <div class="sub-grid">
+        ${row.sub.map((s, i) => selectField(`Lv${[10, 25, 50, 75, 100][i]}`, `sub${i}`, s, SUBSKILLS)).join('')}
+        <div class="import-seed-slot"><label class="check"><input type="checkbox" data-edit="seed"${row.seed ? ' checked' : ''}>銀種を使う</label></div>
+      </div>
+      <p class="seed-note note" hidden></p>
+    </div>
+    <div class="sheet-sec">
+      <div class="sheet-tail-row">
+        <label class="field" data-key="ribbon"><span>眠った時間</span><select data-edit="ribbon">${RIBBONS.map((h) => `<option value="${h}"${h === row.ribbon ? ' selected' : ''}>${RIBBON_LABELS[h]}</option>`).join('')}</select></label>
+        <div class="checks"><label class="check"><input type="checkbox" data-edit="shiny"${row.shiny ? ' checked' : ''}>色違い</label><label class="check"><input type="checkbox" data-edit="mint"${row.mint ? ' checked' : ''}>ミント</label></div>
       </div>
     </div>
-    <div class="fields">
-      <label class="field" data-key="level"><span>レベル</span><input type="number" data-edit="level" min="1" max="100" value="${Number.isNaN(row.level) ? '' : row.level}"></label>
-      <div class="field wide skill-name" data-key="skillName"><span>メインスキル</span><div class="sk-body" data-skill-name>${skillNameHtml(row)}</div></div>
-      <label class="field" data-key="skillLevel"><span>スキルレベル</span><input type="number" data-edit="skillLevel" min="1" max="8" value="${row.skillLevel}"></label>
-      ${selectField('性格', 'nature', row.nature, NATURES)}
-      <label class="check"><input type="checkbox" data-edit="shiny"${row.shiny ? ' checked' : ''}>色違い</label>
-      <label class="check"><input type="checkbox" data-edit="mint"${row.mint ? ' checked' : ''}>ミント使用</label>
-      <label class="field" data-key="ribbon"><span>一緒に眠った時間</span><select data-edit="ribbon">${RIBBONS.map((h) => `<option value="${h}"${h === row.ribbon ? ' selected' : ''}>${RIBBON_LABELS[h]}</option>`).join('')}</select></label>
-      ${ingredientField(row, own)}
-      ${row.sub.map((s, i) => selectField(`サブ${i + 1}`, `sub${i}`, s, SUBSKILLS, true)).join('')}
-      ${box ? '' : `<div class="foot">
-        <label class="check"><input type="checkbox" data-edit="seed"${row.seed ? ' checked' : ''}>銀種を使う</label>
-        <button class="remove" type="button" data-remove>この行を削除</button>
-      </div>`}
-      <p class="field wide seed-note note" hidden></p>
-    </div>
     <ul class="messages"></ul>`;
+}
+
+function syncImportModalHeader(row) {
+  const idx = state.rows.indexOf(row);
+  $('import-sheet-title').textContent = row.species
+    ? `${row.species}${row.nickname ? ` (${row.nickname})` : ''}`
+    : (row.nickname || '(種族未選択)');
+  $('import-sheet-pos').textContent = idx >= 0 ? `${idx + 1} / ${state.rows.length}` : '';
+  const thumb = row.image
+    ? `<a href="${row.image}" target="_blank" rel="noopener" title="元のスクショを開く"><img src="${row.icon || row.image}" alt="元のスクショを開く"></a>`
+    : cardThumbHtml(row);
+  $('import-sheet-thumb').innerHTML = thumb;
+  $('import-sheet-prev').disabled = idx <= 0;
+  $('import-sheet-next').disabled = idx < 0 || idx >= state.rows.length - 1;
+}
+
+function loadImportModalRow(row) {
+  importModalId = row.id;
+  const host = $('import-sheet-row');
+  host.dataset.id = row.id;
+  host.innerHTML = rowHtml(row);
+  refreshRow(row, host);
+  syncImportModalHeader(row);
+  $('import-sheet').querySelector('.sheet-scroll').scrollTop = 0;
+}
+
+function openImportModal(id) {
+  const row = state.rows.find((r) => r.id === id);
+  if (!row) return;
+  loadImportModalRow(row);
+  document.documentElement.classList.add('modal-open');
+  const d = $('import-sheet');
+  if (!d.open) {
+    if (typeof d.showModal === 'function') d.showModal();
+    else d.setAttribute('open', '');
+  }
+  $('import-sheet-close').focus({ preventScroll: true });
+}
+
+function finishImportModal() {
+  if (importModalId === null) return;
+  importModalId = null;
+  const host = $('import-sheet-row');
+  host.removeAttribute('data-id');
+  host.innerHTML = '';
+  document.documentElement.classList.remove('modal-open');
+  refresh();
+}
+
+function closeImportModal() {
+  const d = $('import-sheet');
+  if (typeof d.close === 'function' && d.open) d.close();
+  else d.removeAttribute('open');
+  finishImportModal();
+}
+
+function moveImportModal(delta) {
+  const idx = state.rows.findIndex((r) => r.id === importModalId);
+  const next = state.rows[idx + delta];
+  if (next) loadImportModalRow(next);
+}
+
+function removeImportRow(row) {
+  const idx = state.rows.indexOf(row);
+  if (idx < 0) return;
+  if (row.image) URL.revokeObjectURL(row.image);
+  state.rows.splice(idx, 1);
+  const card = $('rows').querySelector(`[data-card="${row.id}"]`);
+  if (card) card.remove();
+  if (importModalId === row.id) {
+    const next = state.rows[idx] ?? state.rows[idx - 1];
+    if (next) loadImportModalRow(next);
+    else closeImportModal();
+  }
+  refresh();
 }
 
 function addRow(row) {
@@ -226,15 +385,22 @@ function addRow(row) {
   if (state.bulkRibbon !== null) row.ribbon = state.bulkRibbon;
   state.rows.push(row);
   const el = document.createElement('div');
-  el.className = 'row';
-  el.dataset.id = row.id;
-  el.innerHTML = rowHtml(row);
+  el.className = 'row-card';
+  el.dataset.card = row.id;
+  el.setAttribute('role', 'button');
+  el.tabIndex = 0;
   $('rows').append(el);
   refresh();
 }
 
 function renderRow(row) {
-  rowEl(row).innerHTML = extraRows.has(row.id) && typeof BoxUi !== 'undefined' ? BoxUi.sheetHtml(row) : rowHtml(row);
+  if (extraRows.has(row.id) && typeof BoxUi !== 'undefined') {
+    const el = rowEl(row);
+    if (el) el.innerHTML = BoxUi.sheetHtml(row);
+  } else if (importModalId === row.id) {
+    $('import-sheet-row').innerHTML = rowHtml(row);
+    syncImportModalHeader(row);
+  }
   touch(row);
 }
 
@@ -336,8 +502,18 @@ function refresh() {
 
   const problems = [];
   state.rows.forEach((row, i) => {
-    const errors = refreshRow(row, $('rows').querySelector(`[data-id="${row.id}"]`));
+    const { errors } = Match.checkRow(row);
     for (const e of errors) problems.push(`${i + 1}匹目: ${e}`);
+    const card = $('rows').querySelector(`[data-card="${row.id}"]`);
+    if (card) {
+      card.innerHTML = rowCardHtml(row, errors);
+      card.classList.toggle('has-low', rowNeedsAttention(row, errors));
+      card.classList.toggle('has-err', errors.length > 0);
+    }
+    if (importModalId === row.id) {
+      refreshRow(row, $('import-sheet-row'));
+      syncImportModalHeader(row);
+    }
   });
 
   const bulk = $('seed-all');
@@ -361,28 +537,31 @@ const levelOf = (row) => state.bulkLevel ?? row.manualLevel ?? row.readLevel ?? 
 
 function setLevel(level) {
   state.bulkLevel = level;
-  for (const row of state.rows) {
-    row.level = levelOf(row);
-    $('rows').querySelector(`[data-id="${row.id}"] [data-edit="level"]`).value = Number.isNaN(row.level) ? '' : row.level;
-  }
+  for (const row of state.rows) row.level = levelOf(row);
   for (const b of $('levels').children) b.classList.toggle('selected', b.dataset.level === String(level));
+  if (importModalId !== null) {
+    const r = state.rows.find((x) => x.id === importModalId);
+    if (r) $('import-sheet-row').innerHTML = rowHtml(r);
+  }
   refresh();
 }
 
 function setSeedAll(on) {
   state.bulkSeed = on;
-  for (const row of state.rows) {
-    Match.setSeed(row, on);
-    $('rows').querySelector(`[data-id="${row.id}"]`).innerHTML = rowHtml(row); // 選択欄を変化後の値にする
+  for (const row of state.rows) Match.setSeed(row, on);
+  if (importModalId !== null) {
+    const r = state.rows.find((x) => x.id === importModalId);
+    if (r) $('import-sheet-row').innerHTML = rowHtml(r);
   }
   refresh();
 }
 
 function setRibbonAll(hours) {
   state.bulkRibbon = hours;
-  for (const row of state.rows) {
-    row.ribbon = hours;
-    $('rows').querySelector(`[data-id="${row.id}"] [data-edit="ribbon"]`).value = hours;
+  for (const row of state.rows) row.ribbon = hours;
+  if (importModalId !== null) {
+    const r = state.rows.find((x) => x.id === importModalId);
+    if (r) $('import-sheet-row').innerHTML = rowHtml(r);
   }
   refresh();
 }
@@ -404,9 +583,12 @@ function setSkillLevel(level) {
   for (const row of state.rows) {
     row.skillFixed = false;
     row.skillLevel = skillLevelOf(row);
-    $('rows').querySelector(`[data-id="${row.id}"] [data-edit="skillLevel"]`).value = row.skillLevel;
   }
   $('skill-level-all').value = level === null ? '' : String(level);
+  if (importModalId !== null) {
+    const r = state.rows.find((x) => x.id === importModalId);
+    if (r) $('import-sheet-row').innerHTML = rowHtml(r);
+  }
   refresh();
 }
 
@@ -440,7 +622,10 @@ function setEvolveAll(on) {
   for (const row of state.rows) {
     row.evoOff = false;
     applyBulkEvolve(row, on);
-    $('rows').querySelector(`[data-id="${row.id}"]`).innerHTML = rowHtml(row);
+  }
+  if (importModalId !== null) {
+    const r = state.rows.find((x) => x.id === importModalId);
+    if (r) $('import-sheet-row').innerHTML = rowHtml(r);
   }
   refresh();
 }
@@ -680,10 +865,34 @@ function init() {
     await addFiles(ev.target.files);
     ev.target.value = '';
   });
-  $('add').addEventListener('click', () => addRow(newRow()));
+  $('add').addEventListener('click', () => { const r = newRow(); addRow(r); openImportModal(r.id); });
 
   const rows = $('rows');
-  bindRowEvents(rows);
+  rows.addEventListener('click', (ev) => {
+    const card = ev.target.closest('[data-card]');
+    if (card) openImportModal(Number(card.dataset.card));
+  });
+  rows.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Enter' && ev.key !== ' ') return;
+    const card = ev.target.closest('[data-card]');
+    if (!card) return;
+    ev.preventDefault();
+    openImportModal(Number(card.dataset.card));
+  });
+
+  const importSheet = $('import-sheet');
+  bindRowEvents(importSheet);
+  importSheet.addEventListener('click', (ev) => { if (ev.target === importSheet) closeImportModal(); });
+  importSheet.addEventListener('close', finishImportModal);
+  importSheet.addEventListener('cancel', finishImportModal);
+  $('import-sheet-prev').addEventListener('click', () => moveImportModal(-1));
+  $('import-sheet-next').addEventListener('click', () => moveImportModal(1));
+  $('import-sheet-close').addEventListener('click', closeImportModal);
+  $('import-sheet-del').addEventListener('click', () => {
+    const row = state.rows.find((r) => r.id === importModalId);
+    if (row) removeImportRow(row);
+  });
+
   document.addEventListener('click', (ev) => {
     const open = ev.target.closest('[data-combo-open]');
     if (open) {
@@ -692,14 +901,6 @@ function init() {
     } else if (!ev.target.closest('.choices') && !ev.target.matches('[data-species], #unresolved-species')) closeChoices();
   });
   document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeChoices(); });
-  rows.addEventListener('click', (ev) => {
-    if (!ev.target.matches('[data-remove]')) return;
-    const row = rowOf(ev.target);
-    if (row.image) URL.revokeObjectURL(row.image);
-    state.rows = state.rows.filter((r) => r !== row);
-    ev.target.closest('.row').remove();
-    refresh();
-  });
 
   $('copy').addEventListener('click', async () => {
     const text = Csv.build(state.rows);
@@ -729,9 +930,9 @@ BoxUi.init();
 AppMenu.init();
 Install.init(() => state.rows.length > 0 || !!$('progress').textContent.startsWith('読み取り中'));
 function refreshAllPics() {
-  for (const row of state.rows) {
-    const el = $('rows').querySelector(`[data-id="${row.id}"]`);
-    if (el) el.innerHTML = rowHtml(row);
+  if (importModalId !== null) {
+    const r = state.rows.find((x) => x.id === importModalId);
+    if (r) $('import-sheet-row').innerHTML = rowHtml(r);
   }
   if (state.rows.length) refresh();
   BoxUi.refreshPics();
@@ -746,4 +947,4 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 // tests/test.js が CSP 下で eval を使わずに参照するための窓口
-window._appTest = { state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies };
+window._appTest = { state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies, openImportModal, closeImportModal, shortSub };

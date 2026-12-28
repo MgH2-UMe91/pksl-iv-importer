@@ -769,7 +769,8 @@ async function appEvolveTests() {
     return row;
   };
   const st = (r) => [r.species, r.skillLevel];
-  const type = (r, v) => { const i = f.contentDocument.querySelector(`[data-id="${r.id}"] [data-edit="skillLevel"]`); i.value = v; i.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); };
+  const q = (r, s) => { g.openImportModal(r.id); return f.contentDocument.querySelector(`#import-sheet-row[data-id="${r.id}"] ${s}`); };
+  const type = (r, v) => { const i = q(r, '[data-edit="skillLevel"]'); i.value = v; i.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true })); };
   const a = add('ゼニガメ', 2), b = add('ゼニガぬ', 2), c = add('イーブイ', 7);
   g.setEvolveAll(true); g.setEvolveAll(true);
   eq('全員進化: 段数だけ上がり、何度押しても足しすぎない(名前がオレンジ枠の行も)', [st(a), st(b), st(c), c.evoBranch], [['カメックス', 4], ['カメックス', 4], ['イーブイ', 7], true]);
@@ -793,7 +794,6 @@ async function appEvolveTests() {
 
   // 「全員進化させる」が入っている間に、あとから種族を選んだ行・直した行
   g.setEvolveAll(true);
-  const q = (r, s) => f.contentDocument.querySelector(`[data-id="${r.id}"] ${s}`);
   const n1 = add('時雨', 3), n2 = add('時雨', 3);
   eq('ニックネームの行は、種族を選ぶまで進化もスキルレベルも変えない', st(n1), ['', 3]);
   g.setSpecies(n1, 'ゼニガメ'); g.setSpecies(n2, 'イーブイ');
@@ -817,6 +817,13 @@ async function appEvolveTests() {
   const gs = add('時雨', 5); gs.species = 'カメックス';
   g.evolveTo(gs, 'カメール');
   eq('3の行で、推定で入った最終進化形を進化前に選び直しても、読み取った値のまま', st(gs), ['カメール', 5]);
+  // 確認画面のサマリーカードと編集モーダル
+  g.closeImportModal();
+  eq('確認画面: #rows にはサマリーカードが匹数分並ぶ', f.contentDocument.querySelectorAll('#rows .row-card').length, g.state.rows.length);
+  eq('サブスキル略称: 食材は食確、リサーチEXPはリサボなど全17種', ['おてつだいスピードM', '食材確率アップS', '最大所持数アップM', 'スキル確率アップM', 'きのみの数S', 'おてつだいボーナス', '睡眠EXPボーナス', 'ゆめのかけらボーナス', 'リサーチEXPボーナス'].map(g.shortSub), ['おてスピM', '食確S', '所持M', 'スキ確M', 'きのみS', 'おてボ', '睡眠EXP', 'ゆめボ', 'リサボ']);
+  f.contentDocument.querySelector('#rows .row-card').click();
+  eq('カードをタップすると取込み編集モーダルが開く', f.contentDocument.getElementById('import-sheet').hasAttribute('open'), true);
+  g.closeImportModal();
 
   // BOX の編集。開くたびに、保存した種族とスキルレベルが元の値になる(boxui.js の loadSheetRow と同じ形)
   let saved = g.Box.pack(Object.assign(g.newRow(), { species: 'ゼニガメ', level: 30, skillLevel: 2, ing: [...g.Match.combos('ゼニガメ')[0].ing], nature: 'ようき' }));

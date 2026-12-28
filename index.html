@@ -270,6 +270,27 @@
   </div>
 </dialog>
 
+<dialog id="import-sheet" class="modal sheet-modal" aria-label="読み込んだ個体の確認・編集">
+  <div class="import-modal-head">
+    <div id="import-sheet-thumb" class="import-modal-thumb"></div>
+    <div class="import-modal-title-wrap">
+      <b id="import-sheet-title"></b>
+      <small id="import-sheet-pos"></small>
+    </div>
+  </div>
+  <div class="sheet-scroll"><div class="row sheet-row" id="import-sheet-row"></div></div>
+  <div class="sheet-nav">
+    <div class="sheet-csv-btns">
+      <button id="import-sheet-del" type="button" class="danger-text">この行を削除</button>
+    </div>
+    <div class="sheet-move-btns">
+      <button id="import-sheet-prev" type="button" aria-label="前の個体">‹</button>
+      <button id="import-sheet-next" type="button" aria-label="次の個体">›</button>
+      <button id="import-sheet-close" type="button" class="primary" aria-label="閉じる" autofocus>閉じる</button>
+    </div>
+  </div>
+</dialog>
+
 <dialog id="about-dialog" class="modal" aria-labelledby="about-title">
   <div class="modal-body">
     <h3 id="about-title" tabindex="-1">このアプリについて</h3>
