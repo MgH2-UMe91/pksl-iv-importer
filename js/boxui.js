@@ -1056,5 +1056,5 @@ const BoxUi = (() => {
     renderSave(okNow());
   }
 
-  return { init, renderSave, renderAll, afterEdit, sheetHtml, setTab, refreshPics, confirmClearPics, _state: () => ({ boxes, active, savedSig, sheet, selected, selectMode, picked }) };
+  return { init, renderSave, renderAll, afterEdit, sheetHtml, iconSvg, setTab, refreshPics, confirmClearPics, _state: () => ({ boxes, active, savedSig, sheet, selected, selectMode, picked }) };
 })();

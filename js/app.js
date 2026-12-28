@@ -210,10 +210,13 @@ function rowNeedsAttention(row, errors) {
   return false;
 }
 
+// スクショから読んだ行は名札の絵。手入力の行は BOX と同じ絵(スクショ表示で覚えた絵があればそれ、なければ色のアイコン。色違いも)
 function cardThumbHtml(row) {
-  if (row.icon || row.image) return `<img src="${row.icon || row.image}" alt="">`;
-  if (typeof PicStore !== 'undefined' && row.species) return PicStore.monHtml(row.species, row.shiny, 44);
-  return '<span class="noimg">画像なし</span>';
+  if (row.icon || row.image) return `<img src="${esc(row.icon || row.image)}" alt="">`;
+  if (!row.species) return '<span class="noimg">画像なし</span>';
+  const src = typeof PicStore !== 'undefined' ? PicStore.pokeSrc(row.species, row.shiny) : null;
+  if (src) return `<img src="${esc(src)}" alt="" decoding="async">`;
+  return typeof BoxUi !== 'undefined' ? BoxUi.iconSvg(row.species, row.shiny) : '<span class="noimg">画像なし</span>';
 }
 
 // 3の一覧に出すコンパクトなサマリーカード(タップで編集モーダルを開く)
@@ -240,7 +243,7 @@ function rowCardHtml(row, errors) {
   }).filter(Boolean).join('');
   const natChip = `<span class="rc-nat-chip${row.low.has('nature') || !row.nature ? ' low' : ''}">${row.nature ? esc(row.nature) : '(性格なし)'}</span>`;
   return `
-    <div class="rc-thumb">${cardThumbHtml(row)}</div>
+    <div class="rc-left"><div class="rc-thumb">${cardThumbHtml(row)}</div>${natChip}</div>
     <div class="rc-main">
       <div class="rc-l1">
         <b class="${row.species ? '' : 'rc-miss'}">${row.species ? esc(row.species) : '(種族未選択)'}</b>
@@ -253,7 +256,7 @@ function rowCardHtml(row, errors) {
         ${skTxt ? `<span class="rc-sk${skInfo.state === 'mismatch' ? ' low' : ''}">${esc(skTxt)}</span>` : ''}
         ${badges.length ? `<span class="rc-badges">${esc(badges.join('・'))}</span>` : ''}
       </div>
-      <div class="rc-tags">${tags}${natChip}</div>
+      ${tags ? `<div class="rc-tags">${tags}</div>` : ''}
       ${errors.length ? `<p class="rc-err">${esc(errors[0])}</p>` : ''}
     </div>
     <span class="rc-chev" aria-hidden="true">›</span>`;
@@ -340,12 +343,17 @@ function openImportModal(id) {
 
 function finishImportModal() {
   if (importModalId === null) return;
+  const lastId = importModalId;
   importModalId = null;
+  closeChoices();
   const host = $('import-sheet-row');
   host.removeAttribute('data-id');
   host.innerHTML = '';
   document.documentElement.classList.remove('modal-open');
   refresh();
+  // 最後に開いていた個体のカードへフォーカスを戻す(‹ › で移ったときも、その個体のカード)
+  const card = $('rows').querySelector(`[data-card="${lastId}"]`);
+  if (card) card.focus({ preventScroll: true });
 }
 
 function closeImportModal() {
@@ -506,7 +514,9 @@ function refresh() {
     for (const e of errors) problems.push(`${i + 1}匹目: ${e}`);
     const card = $('rows').querySelector(`[data-card="${row.id}"]`);
     if (card) {
-      card.innerHTML = rowCardHtml(row, errors);
+      // 変わったカードだけ描き直す(入力のたびに全カードの絵を作り直すと、300匹で1文字ごとに0.5秒以上止まった)
+      const html = rowCardHtml(row, errors);
+      if (card._html !== html) { card.innerHTML = html; card._html = html; }
       card.classList.toggle('has-low', rowNeedsAttention(row, errors));
       card.classList.toggle('has-err', errors.length > 0);
     }
@@ -883,6 +893,13 @@ function init() {
   const importSheet = $('import-sheet');
   bindRowEvents(importSheet);
   importSheet.addEventListener('click', (ev) => { if (ev.target === importSheet) closeImportModal(); });
+  // 種族の候補が開いているときの Esc は、候補だけを閉じる(モーダルは閉じない)
+  importSheet.addEventListener('keydown', (ev) => {
+    if (ev.key !== 'Escape' || !document.querySelector('.choices')) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    closeChoices();
+  }, true);
   importSheet.addEventListener('close', finishImportModal);
   importSheet.addEventListener('cancel', finishImportModal);
   $('import-sheet-prev').addEventListener('click', () => moveImportModal(-1));
@@ -947,4 +964,4 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 }
 // tests/test.js が CSP 下で eval を使わずに参照するための窓口
-window._appTest = { state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies, openImportModal, closeImportModal, shortSub };
+window._appTest = { state, extraRows, Box, Match, newRow, applyReading, addRow, setEvolveAll, setSkillLevel, setEvolve, evolveTo, setSpecies, openImportModal, closeImportModal, shortSub, cardThumbHtml, PicStore };

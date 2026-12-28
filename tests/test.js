@@ -824,6 +824,36 @@ async function appEvolveTests() {
   f.contentDocument.querySelector('#rows .row-card').click();
   eq('カードをタップすると取込み編集モーダルが開く', f.contentDocument.getElementById('import-sheet').hasAttribute('open'), true);
   g.closeImportModal();
+  // 手入力の行のカードの絵: BOX と同じ(イラスト表示は色のアイコン、色違いも別。スクショ表示で覚えた絵があればそれ)
+  {
+    const fd = f.contentDocument, P = g.PicStore, key = 'poke:ピカチュウ:1';
+    const prevMode = P.mode(), prevPic = P.get(key);
+    const m = g.newRow(); g.addRow(m); g.setSpecies(m, 'ピカチュウ');
+    const thumb = () => fd.querySelector(`[data-card="${m.id}"] .rc-thumb`).innerHTML;
+    P.setMode('icon');
+    const normal = g.cardThumbHtml(m); m.shiny = true; const shiny = g.cardThumbHtml(m);
+    eq('手入力の行: 種族を選ぶとカードに色のアイコンが出て、一覧の更新も止まらない', [thumb().startsWith('<svg'), normal.startsWith('<svg'), shiny.startsWith('<svg'), normal !== shiny], [true, true, true, true]);
+    await P.putMany([[key, 'data:image/png;base64,QQ']]);
+    P.setMode('crop');
+    eq('手入力の行: スクショ表示では覚えた絵を出す', g.cardThumbHtml(m).includes('data:image/png;base64,QQ'), true);
+    if (prevPic) await P.putMany([[key, prevPic]]); else await P.removeMany([key]);
+    P.setMode(prevMode);
+    // 候補が開いているときの Esc は候補だけを閉じる。閉じたら、最後に開いていた個体のカードにフォーカスを戻す
+    const idx = g.state.rows.indexOf(m);
+    g.openImportModal(g.state.rows[idx - 1].id);
+    const sp = fd.querySelector('#import-sheet-row [data-species]');
+    sp.value = 'ピカ'; sp.dispatchEvent(new f.contentWindow.Event('input', { bubbles: true }));
+    const esc = new f.contentWindow.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    sp.dispatchEvent(esc);
+    eq('候補を開いたまま Esc: 候補だけ閉じて、モーダルの Esc を止める', [fd.querySelectorAll('.choices').length, esc.defaultPrevented, fd.getElementById('import-sheet').hasAttribute('open')], [0, true, true]);
+    fd.getElementById('import-sheet-next').click();
+    // 画面が見えていないとフォーカスは移らないので、呼ばれたかで確かめる
+    let focused = null;
+    for (const c of fd.querySelectorAll('[data-card]')) c.focus = () => { focused = c.dataset.card; };
+    g.closeImportModal();
+    eq('閉じると、最後に開いていた個体のカードにフォーカスが戻る', focused, String(m.id));
+    for (const c of fd.querySelectorAll('[data-card]')) delete c.focus;
+  }
 
   // BOX の編集。開くたびに、保存した種族とスキルレベルが元の値になる(boxui.js の loadSheetRow と同じ形)
   let saved = g.Box.pack(Object.assign(g.newRow(), { species: 'ゼニガメ', level: 30, skillLevel: 2, ing: [...g.Match.combos('ゼニガメ')[0].ing], nature: 'ようき' }));
@@ -979,7 +1009,8 @@ async function loadTests() {
   eq('版: sw.js・index.html・style.css・appmenu.js が同じ番号', new Set(vs).size === 1 && !!vs[0], true);
 }
 
-loadTests().finally(() => {
+// 途中で例外が出て止まったら、それも失敗に数える(止まったところから先のテストが数えられず、件数が減るだけで「全件成功」と出ていた)
+loadTests().catch((e) => { results.push({ name: `テストが途中で止まった: ${e && e.message}`, ok: false, detail: '' }); }).finally(() => {
   const failed = results.filter((r) => !r.ok);
   document.getElementById('out').textContent =
     `${results.length}件中 ${results.length - failed.length}件成功\n` +
