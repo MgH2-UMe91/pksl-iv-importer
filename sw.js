@@ -6,7 +6,7 @@
 //   (新しい vendor のキャッシュを作り、古い vendor のキャッシュは消える。このときは取り直す)
 // - 一覧にないファイル(tests/ など)と別サイトへの通信には関わらない
 // ファイルを増やしたら、下の一覧を直して VERSION を上げること。vendor/ を入れ替えたら VENDOR_VERSION も上げること
-const VERSION = '74';
+const VERSION = '75';
 const PREFIX = 'iv-importer-';
 const CACHE = PREFIX + VERSION;
 const VENDOR_VERSION = '1';        // vendor/ の中身を変えたら上げる
